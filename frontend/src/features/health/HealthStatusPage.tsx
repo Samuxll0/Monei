@@ -1,0 +1,106 @@
+import { useHealthQuery } from './useHealthQuery';
+
+export function HealthStatusPage() {
+  const { data, isLoading, isError, isFetching, refetch } = useHealthQuery();
+
+  const isConnected = data?.status === 'UP';
+  const isEmptyOrInvalid = !isLoading && !isError && !isConnected;
+
+  return (
+    <main className="min-h-dvh bg-slate-50 text-slate-900">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-4 py-6 sm:max-w-lg sm:py-10">
+        <header className="space-y-1">
+          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
+          <h1 className="text-2xl font-bold text-slate-900">Estado del servicio</h1>
+          <p className="text-sm text-slate-600">
+            Verificación inicial entre la aplicación web y la API.
+          </p>
+        </header>
+
+        <section
+          aria-live="polite"
+          className="my-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        >
+          {isLoading ? (
+            <div role="status" className="space-y-2">
+              <p className="text-base font-medium text-slate-800">Conectando con la API…</p>
+              <p className="text-sm text-slate-500">
+                Estamos comprobando la conexión a través del proxy local.
+              </p>
+            </div>
+          ) : isError ? (
+            <div role="alert" className="space-y-4">
+              <div className="space-y-1">
+                <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+                  Sin conexión
+                </span>
+                <p className="text-base font-semibold text-slate-900">
+                  No pudimos conectar con la API
+                </p>
+                <p className="text-sm text-slate-600">
+                  Revisa que el servidor esté encendido e intenta de nuevo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+                className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              >
+                {isFetching ? 'Reintentando…' : 'Reintentar'}
+              </button>
+            </div>
+          ) : isEmptyOrInvalid ? (
+            <div role="status" className="space-y-4">
+              <div className="space-y-1">
+                <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                  Estado incompleto
+                </span>
+                <p className="text-base font-semibold text-slate-900">
+                  No recibimos un estado válido de la API
+                </p>
+                <p className="text-sm text-slate-600">
+                  La respuesta no confirmó el estado esperado. Intenta verificar de nuevo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+                className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              >
+                {isFetching ? 'Verificando…' : 'Reintentar'}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                  <span aria-hidden="true">✓</span>
+                  En línea
+                </span>
+                <p className="text-lg font-semibold text-slate-900">API conectada</p>
+                <p className="text-sm text-slate-600">
+                  Estado reportado por <code className="font-mono text-xs">/health</code>:{' '}
+                  <strong className="font-semibold text-slate-800">{data?.status}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              >
+                {isFetching ? 'Verificando…' : 'Verificar de nuevo'}
+              </button>
+            </div>
+          )}
+        </section>
+
+        <footer className="text-center text-xs text-slate-500">
+          Base PWA móvil primero (360 px) · HU-1.1
+        </footer>
+      </div>
+    </main>
+  );
+}

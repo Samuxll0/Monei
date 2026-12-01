@@ -1,0 +1,7 @@
+server:
+  port: ${MONEI_API_PORT}
+
+monei:
+  env:
+    required:
+      - MONEI_API_PORT

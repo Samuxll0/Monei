@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: monei-api
+  profiles:
+    default: dev
+  autoconfigure:
+    # Temporal en HU-1.1 hasta configurar MySQL y V1 en HU-1.2
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration
+      - org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+management:
+  endpoints:
+    web:
+      base-path: /
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

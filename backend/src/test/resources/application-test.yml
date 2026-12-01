@@ -1,0 +1,9 @@
+server:
+  port: 0
+
+MONEI_API_PORT: 0
+
+monei:
+  env:
+    required:
+      - MONEI_API_PORT
