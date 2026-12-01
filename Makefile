@@ -9,7 +9,7 @@ DB_PORT ?= 3306
 DB_NAME ?= monei
 DB_URL ?= jdbc:mysql://localhost:$(DB_PORT)/$(DB_NAME)?serverTimezone=UTC&characterEncoding=utf8
 
-.PHONY: dev
+.PHONY: dev test
 
 dev:
 	@test -n "$(DB_USER)" || (echo "Falta DB_USER en el entorno o en .env"; exit 1)
@@ -23,3 +23,9 @@ dev:
 		(cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev) & \
 		(cd frontend && npm run dev) & \
 		wait'
+
+test:
+	@echo "Ejecutando pruebas del backend (unitarias e integración)..."
+	cd backend && ./mvnw verify
+	@echo "Ejecutando pruebas del frontend..."
+	cd frontend && npm test

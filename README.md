@@ -30,11 +30,13 @@ Aplicación web progresiva (PWA, móvil primero) de finanzas personales con back
 Monei/
 ├── backend/             # API REST Java 21 + Spring Boot + Flyway (Maven Wrapper incluido)
 ├── frontend/            # PWA React + TypeScript + Vite + Tailwind CSS
+├── postman/             # Colección y entorno local de Postman (`Monei`)
 ├── .githooks/           # Hooks de Git (pre-commit bloquea archivos .env)
 ├── .env.example         # Plantilla de variables de entorno sin secretos reales
 ├── docker-compose.yml   # Servicio db (MySQL 8.4) para desarrollo local
-├── Makefile             # Arranque unificado en Unix/Git Bash/WSL (`make dev`)
-└── dev.ps1              # Arranque unificado en Windows PowerShell (`.\dev.ps1`)
+├── Makefile             # Arranque (`make dev`) y pruebas (`make test`) en Unix/WSL
+├── dev.ps1              # Arranque unificado en Windows PowerShell (`.\dev.ps1`)
+└── test.ps1             # Ejecución unificada de pruebas en Windows (`.\test.ps1`)
 ```
 
 ## Requisitos previos
@@ -151,17 +153,35 @@ Una vez iniciado, abre `http://localhost:5173`. El frontend consulta `/health` a
 
 ## Cómo ejecutar pruebas
 
-- **Backend (unitarias + integración con Testcontainers MySQL 8):**
-  ```powershell
-  .\backend\mvnw.cmd -f .\backend\pom.xml verify
-  ```
-- **Frontend (lint, tipos, Vitest y build):**
+Las pruebas no dependen del orden ni de la base de datos de desarrollo, y no requieren secretos reales ni conexión a internet. Convención en backend: `*Test` para pruebas unitarias y `*IT` para pruebas de integración.
+
+- **Todas las pruebas juntas (backend + frontend, termina con error si alguna falla):**
+  - **Windows PowerShell:**
+    ```powershell
+    .\test.ps1
+    ```
+  - **Linux / macOS / Git Bash / WSL (con `make`):**
+    ```bash
+    make test
+    ```
+- **Solo backend:**
+  - Unitarias (`*Test`, sin Docker):
+    ```powershell
+    .\backend\mvnw.cmd -f .\backend\pom.xml test
+    ```
+  - Unitarias + integración (`*IT` con Testcontainers MySQL 8):
+    ```powershell
+    .\backend\mvnw.cmd -f .\backend\pom.xml verify
+    ```
+- **Solo frontend (Vitest + React Testing Library, lint, tipos y build):**
   ```bash
+  npm --prefix frontend test
   npm --prefix frontend run lint
   npm --prefix frontend run typecheck
-  npm --prefix frontend test
   npm --prefix frontend run build
   ```
+- **Colección de Postman:**
+  Importa `postman/Monei.postman_collection.json` y `postman/Monei.local.postman_environment.json` en Postman (o usa el workspace conectado por MCP). La variable `baseUrl` apunta por defecto a `http://localhost:8080` y no guarda credenciales ni tokens reales.
 
 ## Convención de ramas y commits
 

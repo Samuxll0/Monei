@@ -10,7 +10,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-class HealthIntegrationTest extends AbstractIntegrationTest {
+class HealthIT extends AbstractIntegrationTest {
 
     @Autowired
     private TestRestTemplate restTemplate;
