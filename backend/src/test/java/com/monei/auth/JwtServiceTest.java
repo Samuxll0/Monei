@@ -38,7 +38,7 @@ class JwtServiceTest {
         MutableClock clock = new MutableClock(Instant.parse("2026-12-01T12:00:00Z"));
         JwtService jwtService = new JwtService(VALID_SECRET, 15, clock);
 
-        String token = jwtService.generateAccessToken(42L, "ana@mail.com");
+        String token = jwtService.generateAccessToken(42L, "ana@mail.com", "family-uuid-123");
 
         String[] parts = token.split("\\.");
         assertThat(parts).hasSize(3);
@@ -47,7 +47,7 @@ class JwtServiceTest {
 
         clock.advance(Duration.ofMinutes(14));
         assertThat(jwtService.parseAccessToken(token))
-                .contains(new AuthenticatedUser(42L, "ana@mail.com"));
+                .contains(new AuthenticatedUser(42L, "ana@mail.com", "family-uuid-123"));
     }
 
     @Test

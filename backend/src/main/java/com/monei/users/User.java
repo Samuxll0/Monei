@@ -72,6 +72,11 @@ public class User {
         this.updatedAt = now;
     }
 
+    public void rename(String newName, Instant now) {
+        this.name = newName;
+        this.updatedAt = now;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

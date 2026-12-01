@@ -44,15 +44,23 @@ public class JwtService {
     }
 
     public String generateAccessToken(Long userId, String email) {
+        return generateAccessToken(userId, email, null);
+    }
+
+    public String generateAccessToken(Long userId, String email, String familyId) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(accessTokenMinutes, ChronoUnit.MINUTES);
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("email", email)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
-                .signWith(secretKey, Jwts.SIG.HS256)
-                .compact();
+                .signWith(secretKey, Jwts.SIG.HS256);
+
+        if (familyId != null && !familyId.isBlank()) {
+            builder.claim("sid", familyId);
+        }
+        return builder.compact();
     }
 
     public Optional<AuthenticatedUser> parseAccessToken(String token) {
@@ -73,7 +81,8 @@ public class JwtService {
                 return Optional.empty();
             }
             Long userId = Long.parseLong(subject);
-            return Optional.of(new AuthenticatedUser(userId, email));
+            String familyId = claims.get("sid", String.class);
+            return Optional.of(new AuthenticatedUser(userId, email, familyId));
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }

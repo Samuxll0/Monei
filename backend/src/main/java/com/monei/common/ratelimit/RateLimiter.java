@@ -24,6 +24,11 @@ public class RateLimiter {
         return bucket.tryConsume(1);
     }
 
+    public boolean hasAvailableTokens(String key) {
+        Bucket bucket = buckets.get(key);
+        return bucket == null || bucket.getAvailableTokens() > 0;
+    }
+
     public void clear() {
         buckets.clear();
     }

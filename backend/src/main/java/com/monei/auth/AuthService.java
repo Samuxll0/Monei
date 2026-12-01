@@ -88,7 +88,7 @@ public class AuthService {
         Instant now = clock.instant();
         String familyId = UUID.randomUUID().toString();
         String rawRefreshToken = issueRefreshToken(user.getId(), familyId, userAgent, clientIp, now);
-        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail());
+        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail(), familyId);
 
         return new AuthSessionResult(accessToken, rawRefreshToken);
     }
@@ -133,7 +133,7 @@ public class AuthService {
                 userAgent,
                 clientIp,
                 now);
-        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail());
+        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail(), existing.getFamilyId());
 
         return new AuthSessionResult(accessToken, newRawRefreshToken);
     }

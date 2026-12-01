@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useOptionalAuth } from './useAuth';
 
 export function ProfileMenu() {
@@ -78,7 +78,15 @@ export function ProfileMenu() {
             <p className="break-all text-xs text-slate-600">{user.email}</p>
           </div>
 
-          <div className="pt-2">
+          <div className="space-y-1 pt-2">
+            <Link
+              to="/perfil"
+              role="menuitem"
+              onClick={() => setIsOpen(false)}
+              className="flex min-h-11 w-full items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Mi perfil
+            </Link>
             <button
               type="button"
               role="menuitem"

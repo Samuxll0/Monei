@@ -9,6 +9,7 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { HealthStatusPage } from './features/health/HealthStatusPage';
+import { ProfilePage } from './features/profile/ProfilePage';
 
 const queryClient = new QueryClient();
 
@@ -20,6 +21,7 @@ export function App() {
           <Routes>
             <Route element={<RutaProtegida />}>
               <Route path="/" element={<HealthStatusPage />} />
+              <Route path="/perfil" element={<ProfilePage />} />
             </Route>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/registro" element={<RegisterPage />} />
