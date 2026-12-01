@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# Configuración local de agentes
+.agents/
+AGENTS.md
+
 # Backend / Java / Maven
 backend/target/
 !.mvn/wrapper/maven-wrapper.jar
