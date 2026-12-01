@@ -1,12 +1,6 @@
 package com.monei.auth;
 
 import com.monei.common.mail.EmailMessage;
-import com.monei.common.mail.EmailSender;
-import java.util.Arrays;
-import java.util.List;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -19,40 +13,16 @@ import org.springframework.web.util.HtmlUtils;
 @Component
 public class VerificationEmailListener {
 
-    private static final Logger log = LoggerFactory.getLogger(VerificationEmailListener.class);
-    private static final int MAX_ATTEMPTS = 3;
+    private final RetryableEmailSupport retryableEmailSupport;
 
-    private final EmailSender emailSender;
-    private final List<Long> retryDelaysMs;
-
-    public VerificationEmailListener(
-            EmailSender emailSender,
-            @Value("${monei.mail.retry-delays-ms:1000,3000}") String retryDelaysConfig) {
-        this.emailSender = emailSender;
-        this.retryDelaysMs = Arrays.stream(retryDelaysConfig.split(","))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(Long::parseLong)
-                .toList();
+    public VerificationEmailListener(RetryableEmailSupport retryableEmailSupport) {
+        this.retryableEmailSupport = retryableEmailSupport;
     }
 
     @Async("mailExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(VerificationEmailRequestedEvent event) {
-        EmailMessage message = buildMessage(event);
-        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            try {
-                emailSender.send(message);
-                return;
-            } catch (RuntimeException ex) {
-                if (attempt >= MAX_ATTEMPTS) {
-                    log.warn("No se pudo enviar el correo de verificación a {} tras {} intentos.",
-                            maskEmail(event.recipientEmail()), MAX_ATTEMPTS);
-                    return;
-                }
-                sleepBeforeRetry(attempt);
-            }
-        }
+        retryableEmailSupport.sendWithRetry(buildMessage(event), "verificación");
     }
 
     private EmailMessage buildMessage(VerificationEmailRequestedEvent event) {
@@ -98,32 +68,5 @@ public class VerificationEmailListener {
                 "Confirma tu correo en Monei",
                 htmlBody,
                 textBody);
-    }
-
-    private void sleepBeforeRetry(int attempt) {
-        if (retryDelaysMs.isEmpty()) {
-            return;
-        }
-        int index = Math.min(attempt - 1, retryDelaysMs.size() - 1);
-        long delayMs = retryDelaysMs.get(index);
-        if (delayMs <= 0) {
-            return;
-        }
-        try {
-            Thread.sleep(delayMs);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    private String maskEmail(String email) {
-        if (email == null) {
-            return "***";
-        }
-        int at = email.indexOf('@');
-        if (at <= 1) {
-            return "***";
-        }
-        return email.charAt(0) + "***" + email.substring(at);
     }
 }

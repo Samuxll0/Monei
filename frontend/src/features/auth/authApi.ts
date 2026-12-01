@@ -95,6 +95,27 @@ export function logoutUser(): Promise<void> {
   });
 }
 
+export function forgotPassword(email: string): Promise<MessageResponse> {
+  return apiFetch<MessageResponse>('/api/v1/auth/forgot-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+    skipAuthRefresh: true,
+  });
+}
+
+export function resetPassword(payload: {
+  token: string;
+  newPassword: string;
+}): Promise<MessageResponse> {
+  return apiFetch<MessageResponse>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    skipAuthRefresh: true,
+  });
+}
+
 export function refreshSession(): Promise<AccessTokenResponse> {
   return apiFetch<AccessTokenResponse>('/api/v1/auth/refresh', {
     method: 'POST',

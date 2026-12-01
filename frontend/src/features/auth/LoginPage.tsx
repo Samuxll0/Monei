@@ -185,7 +185,13 @@ export function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-4 border-t border-slate-100 pt-4 text-center">
+          <div className="mt-4 flex flex-col items-center gap-1 border-t border-slate-100 pt-4 text-center">
+            <Link
+              to="/recuperar"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
             <Link
               to="/registro"
               className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"

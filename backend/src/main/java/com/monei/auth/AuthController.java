@@ -2,11 +2,13 @@ package com.monei.auth;
 
 import com.monei.auth.AuthService.AuthSessionResult;
 import com.monei.auth.dto.AccessTokenResponse;
+import com.monei.auth.dto.ForgotPasswordRequest;
 import com.monei.auth.dto.LoginRequest;
 import com.monei.auth.dto.MessageResponse;
 import com.monei.auth.dto.RegisterRequest;
 import com.monei.auth.dto.RegisterResponse;
 import com.monei.auth.dto.ResendVerificationRequest;
+import com.monei.auth.dto.ResetPasswordRequest;
 import com.monei.auth.dto.VerifyEmailRequest;
 import com.monei.common.error.ApiErrorResponse;
 import com.monei.common.error.ApiException;
@@ -30,14 +32,17 @@ public class AuthController {
 
     private final RegistrationService registrationService;
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
     private final RefreshCookieHelper refreshCookieHelper;
 
     public AuthController(
             RegistrationService registrationService,
             AuthService authService,
+            PasswordResetService passwordResetService,
             RefreshCookieHelper refreshCookieHelper) {
         this.registrationService = registrationService;
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
         this.refreshCookieHelper = refreshCookieHelper;
     }
 
@@ -99,6 +104,19 @@ public class AuthController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshCookieHelper.buildClearCookie().toString())
                 .build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<MessageResponse> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request,
+            HttpServletRequest httpRequest) {
+        return ResponseEntity.accepted()
+                .body(passwordResetService.requestPasswordReset(request, resolveClientIp(httpRequest)));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<MessageResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        return ResponseEntity.ok(passwordResetService.resetPassword(request));
     }
 
     private String resolveClientIp(HttpServletRequest request) {

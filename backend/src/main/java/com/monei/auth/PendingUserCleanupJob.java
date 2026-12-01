@@ -24,14 +24,17 @@ public class PendingUserCleanupJob {
 
     private final UserRepository userRepository;
     private final EmailVerificationTokenRepository tokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final Clock clock;
 
     public PendingUserCleanupJob(
             UserRepository userRepository,
             EmailVerificationTokenRepository tokenRepository,
+            PasswordResetTokenRepository passwordResetTokenRepository,
             Clock clock) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.clock = clock;
     }
 
@@ -46,6 +49,7 @@ public class PendingUserCleanupJob {
             return 0;
         }
         List<Long> userIds = expiredUsers.stream().map(User::getId).toList();
+        passwordResetTokenRepository.deleteByUserIdIn(userIds);
         tokenRepository.deleteByUserIdIn(userIds);
         userRepository.deleteAllInBatch(expiredUsers);
         log.info("Limpieza diaria: eliminadas {} cuentas pendientes expiradas.", expiredUsers.size());

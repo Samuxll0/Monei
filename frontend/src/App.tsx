@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './features/auth/AuthContext';
 import { CheckEmailPage } from './features/auth/CheckEmailPage';
+import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
+import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { HealthStatusPage } from './features/health/HealthStatusPage';
@@ -23,6 +25,8 @@ export function App() {
             <Route path="/registro" element={<RegisterPage />} />
             <Route path="/revisa-tu-correo" element={<CheckEmailPage />} />
             <Route path="/verificar" element={<VerifyEmailPage />} />
+            <Route path="/recuperar" element={<ForgotPasswordPage />} />
+            <Route path="/restablecer" element={<ResetPasswordPage />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

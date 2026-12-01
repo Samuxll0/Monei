@@ -67,6 +67,11 @@ public class User {
         this.updatedAt = verifiedAt;
     }
 
+    public void changePassword(String newPasswordHash, Instant now) {
+        this.passwordHash = newPasswordHash;
+        this.updatedAt = now;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
