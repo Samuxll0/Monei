@@ -1,0 +1,28 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: monei-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    environment:
+      TZ: UTC
+      MYSQL_DATABASE: ${DB_NAME:-monei}
+      MYSQL_USER: ${DB_USER:?Define DB_USER en el entorno antes de iniciar Docker Compose}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en el entorno antes de iniciar Docker Compose}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD en el entorno antes de iniciar Docker Compose}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - monei_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
+volumes:
+  monei_mysql_data:

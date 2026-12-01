@@ -8,6 +8,7 @@ Aplicación web progresiva (PWA, móvil primero) de finanzas personales con back
 |---|---|
 | Java | `21.0.12.1` LTS (Temurin) |
 | Spring Boot | `3.5.16` |
+| MySQL | `8.4` LTS (Docker Compose, `InnoDB`, `utf8mb4_0900_ai_ci`, `UTC`) |
 | Node.js | `24.20.0` LTS |
 | npm | `11.19.0` |
 | React | `19.3.1` |
@@ -20,7 +21,6 @@ Aplicación web progresiva (PWA, móvil primero) de finanzas personales con back
 | Recharts | `3.11.3` |
 | vite-plugin-pwa | `1.3.0` |
 | Vitest | `3.2.7` |
-| MySQL | `8` *(configuración local y migraciones Flyway a partir de HU-1.2)* |
 
 > **Nota sobre Windows:** `frontend/package.json` usa `@rollup/wasm-node` vía `overrides` para evitar bloqueos de Control de aplicaciones sobre binarios nativos sin firmar en Windows.
 
@@ -28,17 +28,18 @@ Aplicación web progresiva (PWA, móvil primero) de finanzas personales con back
 
 ```text
 Monei/
-├── backend/       # API REST Java 21 + Spring Boot (Maven Wrapper incluido)
-├── frontend/      # PWA React + TypeScript + Vite + Tailwind CSS
-├── Makefile       # Arranque unificado en Unix/Git Bash/WSL (`make dev`)
-└── dev.ps1        # Arranque unificado en Windows PowerShell (`.\dev.ps1`)
+├── backend/             # API REST Java 21 + Spring Boot + Flyway (Maven Wrapper incluido)
+├── frontend/            # PWA React + TypeScript + Vite + Tailwind CSS
+├── docker-compose.yml   # Servicio db (MySQL 8.4) para desarrollo local
+├── Makefile             # Arranque unificado en Unix/Git Bash/WSL (`make dev`)
+└── dev.ps1              # Arranque unificado en Windows PowerShell (`.\dev.ps1`)
 ```
 
 ## Requisitos previos
 
 - Java `21` LTS instalado y en el `PATH`.
 - Node.js `24` LTS y `npm` instalados.
-- Docker (`29+`) para las pruebas con Testcontainers y para levantar MySQL 8 a partir de `HU-1.2`.
+- Docker (`29+`) con Docker Compose para ejecutar MySQL 8 local y las pruebas de integración con Testcontainers.
 
 ## Instalación desde un clon limpio
 
@@ -63,19 +64,30 @@ cd ..
 
 ## Variables de entorno
 
-| Variable | Obligatoria | Valor por defecto en arranque unificado | Uso |
+| Variable | Obligatoria | Valor por defecto en scripts | Uso |
 |---|---|---|---|
-| `MONEI_API_PORT` | Sí en perfil `dev` | `8080` | Puerto donde escucha la API Spring Boot |
+| `MONEI_API_PORT` | Sí (perfil `dev`) | `8080` | Puerto donde escucha la API Spring Boot |
 | `MONEI_FRONTEND_PORT` | No | `5173` | Puerto donde escucha el servidor de Vite |
+| `DB_URL` | Sí (perfil `dev`) | `jdbc:mysql://localhost:3306/monei?serverTimezone=UTC&characterEncoding=utf8` | URL JDBC hacia MySQL 8 |
+| `DB_USER` | Sí | — | Usuario de la aplicación en MySQL |
+| `DB_PASSWORD` | Sí | — | Contraseña del usuario de MySQL |
+| `DB_ROOT_PASSWORD` | Sí (Docker Compose) | — | Contraseña de `root` en el contenedor MySQL local |
+| `DB_NAME` | No | `monei` | Nombre de la base de datos local |
+| `DB_PORT` | No | `3306` | Puerto expuesto en el host para MySQL |
 
-Si ejecutas el backend con perfil `dev` sin definir `MONEI_API_PORT`, la API falla explícitamente al arrancar indicando la variable faltante.
+Si falta cualquiera de las variables requeridas (`MONEI_API_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`) al iniciar la API en perfil `dev`, la aplicación falla inmediatamente indicando qué variable falta.
 
 ## Cómo arrancar en local
 
 ### Con un solo comando
 
+Define primero en tu terminal las credenciales locales de base de datos (sin guardar secretos en el repositorio) y ejecuta:
+
 - **Windows PowerShell:**
   ```powershell
+  $env:DB_USER = "monei"
+  $env:DB_PASSWORD = "<tu-clave-local>"
+  $env:DB_ROOT_PASSWORD = "<tu-clave-root-local>"
   .\dev.ps1
   ```
   También puedes personalizar puertos:
@@ -85,28 +97,35 @@ Si ejecutas el backend con perfil `dev` sin definir `MONEI_API_PORT`, la API fal
 
 - **Linux / macOS / Git Bash / WSL (con `make`):**
   ```bash
+  export DB_USER=monei
+  export DB_PASSWORD='<tu-clave-local>'
+  export DB_ROOT_PASSWORD='<tu-clave-root-local>'
   make dev
   ```
-  Con puertos personalizados:
-  ```bash
-  MONEI_API_PORT=8081 MONEI_FRONTEND_PORT=5174 make dev
-  ```
-
-### Por separado (opcional)
-
-1. Backend:
-   ```powershell
-   $env:MONEI_API_PORT = "8080"
-   .\backend\mvnw.cmd -f .\backend\pom.xml spring-boot:run "-Dspring-boot.run.profiles=dev"
-   ```
-2. Frontend:
-   ```powershell
-   $env:MONEI_API_PORT = "8080"
-   $env:MONEI_FRONTEND_PORT = "5173"
-   npm --prefix frontend run dev
-   ```
 
 Una vez iniciado, abre `http://localhost:5173`. El frontend consulta `/health` a través del proxy de Vite hacia la API en el mismo origen y muestra **«API conectada»**. El endpoint directo de la API es `http://localhost:8080/health` (`{"status":"UP"}`).
+
+## Base de datos local y migraciones (Flyway)
+
+- **Levantar solo la base de datos:**
+  ```bash
+  docker compose up -d --wait db
+  ```
+- **Aplicar migraciones:** Flyway aplica automáticamente las migraciones de `backend/src/main/resources/db/migration/` al arrancar la API. Hibernate opera con `ddl-auto=validate` y nunca crea ni modifica tablas.
+  También puedes ejecutar las migraciones manualmente con Maven:
+  ```powershell
+  .\backend\mvnw.cmd -f .\backend\pom.xml flyway:migrate "-Dflyway.url=$env:DB_URL" "-Dflyway.user=$env:DB_USER" "-Dflyway.password=$env:DB_PASSWORD"
+  ```
+- **Detener la base de datos (conservando datos):**
+  ```bash
+  docker compose down
+  ```
+- **Reiniciar la base de datos local desde cero** *(borra el volumen persistente y vuelve a aplicar todas las migraciones al arrancar la API)*:
+  ```bash
+  docker compose down -v
+  docker compose up -d --wait db
+  ```
+  Luego inicia de nuevo la API (o ejecuta `.\dev.ps1` / `make dev`) para volver a aplicar `V1__esquema_inicial.sql` y las migraciones vigentes.
 
 ## Verificación PWA
 
@@ -116,7 +135,7 @@ Una vez iniciado, abre `http://localhost:5173`. El frontend consulta `/health` a
 
 ## Cómo ejecutar pruebas
 
-- **Backend (JUnit 5 + integración):**
+- **Backend (unitarias + integración con Testcontainers MySQL 8):**
   ```powershell
   .\backend\mvnw.cmd -f .\backend\pom.xml verify
   ```

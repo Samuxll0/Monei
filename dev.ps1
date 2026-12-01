@@ -1,12 +1,29 @@
-param(
+﻿param(
     [int]$ApiPort = 8080,
     [int]$FrontendPort = 5173
 )
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+
+foreach ($varName in @('DB_USER', 'DB_PASSWORD', 'DB_ROOT_PASSWORD')) {
+    $value = [Environment]::GetEnvironmentVariable($varName)
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        throw "Falta la variable de entorno requerida: $varName. Configúrala antes de ejecutar dev.ps1 (consulta README.md)."
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($env:DB_NAME)) { $env:DB_NAME = 'monei' }
+if ([string]::IsNullOrWhiteSpace($env:DB_PORT)) { $env:DB_PORT = '3306' }
+if ([string]::IsNullOrWhiteSpace($env:DB_URL)) {
+    $env:DB_URL = "jdbc:mysql://localhost:$($env:DB_PORT)/$($env:DB_NAME)?serverTimezone=UTC&characterEncoding=utf8"
+}
+
 $env:MONEI_API_PORT = "$ApiPort"
 $env:MONEI_FRONTEND_PORT = "$FrontendPort"
+
+Write-Host "Levantando MySQL 8 con Docker Compose..."
+docker compose -f (Join-Path $root 'docker-compose.yml') up -d --wait db
 
 Write-Host "Iniciando Monei en local..."
 Write-Host "  Frontend: http://localhost:$FrontendPort"

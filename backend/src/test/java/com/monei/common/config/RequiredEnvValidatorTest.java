@@ -21,10 +21,31 @@ class RequiredEnvValidatorTest {
     }
 
     @Test
+    void failsWithClearMessageWhenDatabaseEnvVariableIsMissing() {
+        MockEnvironment environment = new MockEnvironment()
+                .withProperty("monei.env.required[0]", "MONEI_API_PORT")
+                .withProperty("monei.env.required[1]", "DB_URL")
+                .withProperty("monei.env.required[2]", "DB_USER")
+                .withProperty("monei.env.required[3]", "DB_PASSWORD")
+                .withProperty("MONEI_API_PORT", "8080")
+                .withProperty("DB_URL", "jdbc:mysql://localhost:3306/monei");
+
+        assertThatThrownBy(() -> validator.validate(environment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("DB_USER");
+    }
+
+    @Test
     void passesWhenRequiredVariablesArePresent() {
         MockEnvironment environment = new MockEnvironment()
                 .withProperty("monei.env.required[0]", "MONEI_API_PORT")
-                .withProperty("MONEI_API_PORT", "8080");
+                .withProperty("monei.env.required[1]", "DB_URL")
+                .withProperty("monei.env.required[2]", "DB_USER")
+                .withProperty("monei.env.required[3]", "DB_PASSWORD")
+                .withProperty("MONEI_API_PORT", "8080")
+                .withProperty("DB_URL", "jdbc:mysql://localhost:3306/monei")
+                .withProperty("DB_USER", "monei")
+                .withProperty("DB_PASSWORD", "local-pass");
 
         assertThatCode(() -> validator.validate(environment)).doesNotThrowAnyException();
     }

@@ -1,7 +1,19 @@
 server:
   port: ${MONEI_API_PORT}
 
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      initialization-fail-timeout: 5000
+      connection-timeout: 5000
+
 monei:
   env:
     required:
       - MONEI_API_PORT
+      - DB_URL
+      - DB_USER
+      - DB_PASSWORD
