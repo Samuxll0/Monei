@@ -34,4 +34,15 @@ public class ApiException extends RuntimeException {
     public List<String> getDetails() {
         return details;
     }
+
+    public static ApiException unauthorized() {
+        return new ApiException(
+                HttpStatus.UNAUTHORIZED,
+                "UNAUTHORIZED",
+                "Debes iniciar sesión para acceder a este recurso.");
+    }
+
+    public static ApiException notFound(String message) {
+        return new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", message);
+    }
 }

@@ -58,6 +58,10 @@ public class Account {
         this.initialBalance = initialBalance;
     }
 
+    public void rename(String name) {
+        this.name = name;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

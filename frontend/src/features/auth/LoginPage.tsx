@@ -1,14 +1,29 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { resendVerification } from './authApi';
 import { loginSchema, type LoginFormValues } from './loginSchema';
 import { useAuth } from './useAuth';
 
+function resolvePostLoginRedirect(state: unknown): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  if (typeof from !== 'string') {
+    return '/';
+  }
+  if (!from.startsWith('/') || from.startsWith('//')) {
+    return '/';
+  }
+  if (from === '/login' || from.startsWith('/login?') || from.startsWith('/login#')) {
+    return '/';
+  }
+  return from;
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
 
   const [serverError, setServerError] = useState<string | null>(null);
@@ -34,7 +49,7 @@ export function LoginPage() {
     setResendFeedback(null);
     try {
       await login(values.email, values.password);
-      navigate('/', { replace: true });
+      navigate(resolvePostLoginRedirect(location.state), { replace: true });
     } catch (error) {
       if (error instanceof ApiRequestError) {
         if (error.apiError?.code === 'EMAIL_NOT_VERIFIED') {

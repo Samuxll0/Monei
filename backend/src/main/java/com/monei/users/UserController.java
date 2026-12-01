@@ -1,10 +1,8 @@
 package com.monei.users;
 
-import com.monei.auth.AuthenticatedUser;
+import com.monei.auth.CurrentUserProvider;
 import com.monei.common.error.ApiException;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,27 +15,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserRepository userRepository;
+    private final CurrentUserProvider currentUserProvider;
 
-    public UserController(UserRepository userRepository) {
+    public UserController(UserRepository userRepository, CurrentUserProvider currentUserProvider) {
         this.userRepository = userRepository;
+        this.currentUserProvider = currentUserProvider;
     }
 
     @GetMapping("/me")
-    public ResponseEntity<UserMeResponse> me(@AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
-        if (authenticatedUser == null) {
-            throw unauthorizedException();
-        }
-        User user = userRepository.findById(authenticatedUser.userId())
+    public ResponseEntity<UserMeResponse> me() {
+        Long userId = currentUserProvider.requireUserId();
+        User user = userRepository.findById(userId)
                 .filter(found -> found.getStatus() == UserStatus.ACTIVE)
-                .orElseThrow(this::unauthorizedException);
+                .orElseThrow(ApiException::unauthorized);
 
         return ResponseEntity.ok(UserMeResponse.from(user));
-    }
-
-    private ApiException unauthorizedException() {
-        return new ApiException(
-                HttpStatus.UNAUTHORIZED,
-                "UNAUTHORIZED",
-                "Debes iniciar sesión para acceder a este recurso.");
     }
 }

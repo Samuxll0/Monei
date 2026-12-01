@@ -41,27 +41,44 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .headers(headers -> headers.cacheControl(Customizer.withDefaults()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/health").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/health",
+                                "/api/v1/webhooks/whatsapp")
+                        .permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/verify-email",
                                 "/api/v1/auth/resend-verification",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout")
+                                "/api/v1/auth/logout",
+                                "/api/v1/auth/forgot-password",
+                                "/api/v1/auth/reset-password",
+                                "/api/v1/webhooks/whatsapp")
                         .permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
-                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
-                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                    response.setCharacterEncoding("UTF-8");
-                    ApiErrorResponse body = new ApiErrorResponse(
-                            "UNAUTHORIZED",
-                            "Debes iniciar sesión para acceder a este recurso.",
-                            List.of());
-                    objectMapper.writeValue(response.getWriter(), body);
-                }))
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding("UTF-8");
+                            ApiErrorResponse body = new ApiErrorResponse(
+                                    "UNAUTHORIZED",
+                                    "Debes iniciar sesión para acceder a este recurso.",
+                                    List.of());
+                            objectMapper.writeValue(response.getWriter(), body);
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.setCharacterEncoding("UTF-8");
+                            ApiErrorResponse body = new ApiErrorResponse(
+                                    "FORBIDDEN",
+                                    "No tienes permiso para realizar esta acción.",
+                                    List.of());
+                            objectMapper.writeValue(response.getWriter(), body);
+                        }))
                 .build();
     }
 }

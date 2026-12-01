@@ -4,6 +4,7 @@ import { AuthProvider } from './features/auth/AuthContext';
 import { CheckEmailPage } from './features/auth/CheckEmailPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
+import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { HealthStatusPage } from './features/health/HealthStatusPage';
 
@@ -15,7 +16,9 @@ export function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<HealthStatusPage />} />
+            <Route element={<RutaProtegida />}>
+              <Route path="/" element={<HealthStatusPage />} />
+            </Route>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/registro" element={<RegisterPage />} />
             <Route path="/revisa-tu-correo" element={<CheckEmailPage />} />
