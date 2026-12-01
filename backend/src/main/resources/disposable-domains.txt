@@ -1,0 +1,16 @@
+# Lista editable de dominios de correo desechables (uno por línea)
+mailinator.com
+guerrillamail.com
+tempmail.com
+temp-mail.org
+10minutemail.com
+yopmail.com
+trashmail.com
+sharklasers.com
+throwawaymail.com
+getnada.com
+dispostable.com
+fakeinbox.com
+maildrop.cc
+mintemail.com
+mytemp.email

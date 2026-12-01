@@ -49,12 +49,14 @@ if ([string]::IsNullOrWhiteSpace($env:DB_URL)) {
 $env:MONEI_API_PORT = "$ApiPort"
 $env:MONEI_FRONTEND_PORT = "$FrontendPort"
 
-Write-Host "Levantando MySQL 8 con Docker Compose..."
+Write-Host "Levantando MySQL 8 y MailHog con Docker Compose..."
 docker compose -f (Join-Path $root 'docker-compose.yml') up -d --wait db
+docker compose -f (Join-Path $root 'docker-compose.yml') up -d mailhog
 
 Write-Host "Iniciando Monei en local..."
 Write-Host "  Frontend: http://localhost:$FrontendPort"
 Write-Host "  API /health: http://localhost:$ApiPort/health"
+Write-Host "  MailHog UI: http://localhost:$(if ($env:MAILHOG_UI_PORT) { $env:MAILHOG_UI_PORT } else { '8025' })"
 
 $backendProc = Start-Process -FilePath (Join-Path $root 'backend\mvnw.cmd') `
     -ArgumentList 'spring-boot:run', '-Dspring-boot.run.profiles=dev' `

@@ -24,5 +24,13 @@ services:
       retries: 15
       start_period: 15s
 
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: monei-mailhog
+    restart: unless-stopped
+    ports:
+      - "${MAIL_PORT:-1025}:1025"
+      - "${MAILHOG_UI_PORT:-8025}:8025"
+
 volumes:
   monei_mysql_data:

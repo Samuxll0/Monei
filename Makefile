@@ -15,8 +15,9 @@ dev:
 	@test -n "$(DB_USER)" || (echo "Falta DB_USER en el entorno o en .env"; exit 1)
 	@test -n "$(DB_PASSWORD)" || (echo "Falta DB_PASSWORD en el entorno o en .env"; exit 1)
 	@test -n "$(DB_ROOT_PASSWORD)" || (echo "Falta DB_ROOT_PASSWORD en el entorno o en .env"; exit 1)
-	@echo "Levantando base de datos MySQL 8..."
+	@echo "Levantando base de datos MySQL 8 y MailHog..."
 	@docker compose up -d --wait db
+	@docker compose up -d mailhog
 	@echo "Iniciando backend (puerto $(MONEI_API_PORT)) y frontend (puerto $(MONEI_FRONTEND_PORT))..."
 	@MONEI_API_PORT=$(MONEI_API_PORT) MONEI_FRONTEND_PORT=$(MONEI_FRONTEND_PORT) DB_URL="$(DB_URL)" DB_USER="$(DB_USER)" DB_PASSWORD="$(DB_PASSWORD)" sh -c ' \
 		trap "kill 0" INT TERM EXIT; \

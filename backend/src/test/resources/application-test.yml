@@ -7,3 +7,10 @@ monei:
   env:
     required:
       - MONEI_API_PORT
+  app:
+    base-url: http://localhost:5173
+  mail:
+    from: no-reply@monei.test
+    retry-delays-ms: 10,20
+  scheduling:
+    enabled: false

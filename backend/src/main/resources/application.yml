@@ -24,3 +24,17 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    mail:
+      enabled: false
+
+monei:
+  app:
+    base-url: ${APP_BASE_URL:http://localhost:5173}
+  mail:
+    from: ${MAIL_FROM:no-reply@monei.local}
+    retry-delays-ms: 1000,3000
+  email:
+    disposable-domains-path: ${DISPOSABLE_DOMAINS_PATH:}
+  scheduling:
+    enabled: true

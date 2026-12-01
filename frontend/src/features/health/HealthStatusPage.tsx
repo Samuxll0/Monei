@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useHealthQuery } from './useHealthQuery';
 
 export function HealthStatusPage() {
@@ -97,8 +98,16 @@ export function HealthStatusPage() {
           )}
         </section>
 
-        <footer className="text-center text-xs text-slate-500">
-          Base PWA móvil primero (360 px) · HU-1.1
+        <footer className="space-y-2 text-center text-xs text-slate-500">
+          <div>
+            <Link
+              to="/registro"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
+            >
+              Crear cuenta
+            </Link>
+          </div>
+          <p>Base PWA móvil primero (360 px) · HU-1.1</p>
         </footer>
       </div>
     </main>

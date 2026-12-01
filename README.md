@@ -95,6 +95,11 @@ cd ..
 | `DB_ROOT_PASSWORD` | Sí (Docker Compose) | — | Contraseña de `root` en el contenedor MySQL local |
 | `DB_NAME` | No | `monei` | Nombre de la base de datos local |
 | `DB_PORT` | No | `3306` | Puerto expuesto en el host para MySQL |
+| `APP_BASE_URL` | No | `http://localhost:5173` | URL pública del frontend para enlaces de verificación |
+| `MAIL_HOST` / `MAIL_PORT` | No | `localhost` / `1025` | Servidor SMTP (MailHog en Docker Compose local) |
+| `MAILHOG_UI_PORT` | No | `8025` | Interfaz web de MailHog en desarrollo (`http://localhost:8025`) |
+| `MAIL_FROM` | No | `no-reply@monei.local` | Remitente de los correos salientes |
+| `DISPOSABLE_DOMAINS_PATH` | No | — | Ruta opcional a archivo externo de dominios desechables |
 | `JWT_SECRET` | Desde `HU-2.2` | — | Clave de firma JWT (mínimo 32 caracteres aleatorios en `.env`) |
 
 Si falta cualquiera de las variables requeridas (`MONEI_API_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`) al iniciar la API en perfil `dev`, la aplicación falla inmediatamente indicando qué variable falta.
@@ -121,7 +126,7 @@ Con tu archivo `.env` configurado (o definiendo las variables en la terminal), e
   make dev
   ```
 
-Una vez iniciado, abre `http://localhost:5173`. El frontend consulta `/health` a través del proxy de Vite hacia la API en el mismo origen y muestra **«API conectada»**. El endpoint directo de la API es `http://localhost:8080/health` (`{"status":"UP"}`).
+Una vez iniciado, abre `http://localhost:5173`. El frontend consulta `/health` a través del proxy de Vite hacia la API en el mismo origen y muestra **«API conectada»**. El endpoint directo de la API es `http://localhost:8080/health` (`{"status":"UP"}`) y los correos de verificación en desarrollo se inspeccionan en MailHog (`http://localhost:8025`).
 
 ## Base de datos local y migraciones (Flyway)
 
