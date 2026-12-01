@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useOptionalAuth } from '../auth/useAuth';
 import { useHealthQuery } from './useHealthQuery';
 
 export function HealthStatusPage() {
+  const auth = useOptionalAuth();
   const { data, isLoading, isError, isFetching, refetch } = useHealthQuery();
 
   const isConnected = data?.status === 'UP';
@@ -99,7 +101,18 @@ export function HealthStatusPage() {
         </section>
 
         <footer className="space-y-2 text-center text-xs text-slate-500">
-          <div>
+          {auth?.user ? (
+            <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm text-teal-900">
+              Sesión activa: <strong className="font-semibold">{auth.user.name}</strong> ({auth.user.email})
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Link
+              to="/login"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
+            >
+              Iniciar sesión
+            </Link>
             <Link
               to="/registro"
               className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"

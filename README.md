@@ -100,9 +100,10 @@ cd ..
 | `MAILHOG_UI_PORT` | No | `8025` | Interfaz web de MailHog en desarrollo (`http://localhost:8025`) |
 | `MAIL_FROM` | No | `no-reply@monei.local` | Remitente de los correos salientes |
 | `DISPOSABLE_DOMAINS_PATH` | No | — | Ruta opcional a archivo externo de dominios desechables |
-| `JWT_SECRET` | Desde `HU-2.2` | — | Clave de firma JWT (mínimo 32 caracteres aleatorios en `.env`) |
+| `JWT_SECRET` | Sí (perfil `dev`, desde `HU-2.2`) | — | Clave de firma JWT HS256 (mínimo 32 bytes aleatorios en `.env`) |
+| `AUTH_COOKIE_SECURE` | No | `false` (`dev`) / `true` (`default`) | Flag `Secure` de la cookie `httpOnly` de refresh (`false` solo en `localhost` HTTP) |
 
-Si falta cualquiera de las variables requeridas (`MONEI_API_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`) al iniciar la API en perfil `dev`, la aplicación falla inmediatamente indicando qué variable falta.
+Si falta cualquiera de las variables requeridas (`MONEI_API_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`) al iniciar la API en perfil `dev`, la aplicación falla inmediatamente indicando qué variable falta.
 
 > **Seguridad y secretos:** `.env` y `.env.*` (salvo `.env.example`) están ignorados en `.gitignore` y bloqueados por `.githooks/pre-commit`. Nunca guardes secretos en variables `VITE_*` (Vite las expone al navegador). Si un secreto llega a subirse por accidente, **rótalos de inmediato**; borrarlo del historial no basta.
 

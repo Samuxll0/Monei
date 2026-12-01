@@ -1,30 +1,44 @@
 package com.monei.auth;
 
+import com.monei.auth.AuthService.AuthSessionResult;
+import com.monei.auth.dto.AccessTokenResponse;
+import com.monei.auth.dto.LoginRequest;
 import com.monei.auth.dto.MessageResponse;
 import com.monei.auth.dto.RegisterRequest;
 import com.monei.auth.dto.RegisterResponse;
 import com.monei.auth.dto.ResendVerificationRequest;
 import com.monei.auth.dto.VerifyEmailRequest;
+import com.monei.common.error.ApiErrorResponse;
+import com.monei.common.error.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints públicos de registro y verificación de correo.
+ * Endpoints públicos de autenticación: registro, verificación, inicio y renovación de sesión.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
     private final RegistrationService registrationService;
+    private final AuthService authService;
+    private final RefreshCookieHelper refreshCookieHelper;
 
-    public AuthController(RegistrationService registrationService) {
+    public AuthController(
+            RegistrationService registrationService,
+            AuthService authService,
+            RefreshCookieHelper refreshCookieHelper) {
         this.registrationService = registrationService;
+        this.authService = authService;
+        this.refreshCookieHelper = refreshCookieHelper;
     }
 
     @PostMapping("/register")
@@ -43,6 +57,39 @@ public class AuthController {
     @PostMapping("/resend-verification")
     public ResponseEntity<MessageResponse> resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
         return ResponseEntity.accepted().body(registrationService.resendVerification(request.email()));
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AccessTokenResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+        AuthSessionResult result = authService.login(
+                request,
+                httpRequest.getHeader(HttpHeaders.USER_AGENT),
+                resolveClientIp(httpRequest));
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, refreshCookieHelper.buildRefreshCookie(result.rawRefreshToken()).toString())
+                .body(new AccessTokenResponse(result.accessToken()));
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(
+            @CookieValue(name = RefreshCookieHelper.COOKIE_NAME, required = false) String rawRefreshToken,
+            HttpServletRequest httpRequest) {
+        try {
+            AuthSessionResult result = authService.refresh(
+                    rawRefreshToken,
+                    httpRequest.getHeader(HttpHeaders.USER_AGENT),
+                    resolveClientIp(httpRequest));
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.SET_COOKIE, refreshCookieHelper.buildRefreshCookie(result.rawRefreshToken()).toString())
+                    .body(new AccessTokenResponse(result.accessToken()));
+        } catch (ApiException ex) {
+            return ResponseEntity.status(ex.getStatus())
+                    .header(HttpHeaders.SET_COOKIE, refreshCookieHelper.buildClearCookie().toString())
+                    .body(new ApiErrorResponse(ex.getCode(), ex.getMessage(), ex.getDetails()));
+        }
     }
 
     private String resolveClientIp(HttpServletRequest request) {

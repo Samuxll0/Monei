@@ -14,3 +14,7 @@ monei:
     retry-delays-ms: 10,20
   scheduling:
     enabled: false
+  jwt:
+    secret: monei-test-jwt-secret-key-at-least-32-bytes-long-2026
+  auth:
+    cookie-secure: false
