@@ -88,6 +88,13 @@ export function loginUser(payload: LoginPayload): Promise<AccessTokenResponse> {
   });
 }
 
+export function logoutUser(): Promise<void> {
+  return apiFetch<void>('/api/v1/auth/logout', {
+    method: 'POST',
+    skipAuthRefresh: true,
+  });
+}
+
 export function refreshSession(): Promise<AccessTokenResponse> {
   return apiFetch<AccessTokenResponse>('/api/v1/auth/refresh', {
     method: 'POST',

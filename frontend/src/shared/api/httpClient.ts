@@ -49,7 +49,11 @@ function shouldAttemptRefresh(path: string, skipAuthRefresh: boolean): boolean {
   if (skipAuthRefresh || !authRefreshHandler) {
     return false;
   }
-  return path !== '/api/v1/auth/refresh' && path !== '/api/v1/auth/login';
+  return (
+    path !== '/api/v1/auth/refresh' &&
+    path !== '/api/v1/auth/login' &&
+    path !== '/api/v1/auth/logout'
+  );
 }
 
 function buildHeaders(customHeaders?: HeadersInit, tokenOverride?: string | null): Headers {
@@ -110,6 +114,10 @@ export async function apiFetch<T>(path: string, init?: HttpRequestOptions): Prom
       parsedError?.message ?? 'No pudimos completar la solicitud.',
       parsedError,
     );
+  }
+
+  if (response.status === 204 || response.headers.get('content-length') === '0') {
+    return undefined as T;
   }
 
   return (await response.json()) as T;

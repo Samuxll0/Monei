@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ProfileMenu } from '../auth/ProfileMenu';
 import { useOptionalAuth } from '../auth/useAuth';
 import { useHealthQuery } from './useHealthQuery';
 
@@ -12,12 +13,15 @@ export function HealthStatusPage() {
   return (
     <main className="min-h-dvh bg-slate-50 text-slate-900">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between px-4 py-6 sm:max-w-lg sm:py-10">
-        <header className="space-y-1">
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
-          <h1 className="text-2xl font-bold text-slate-900">Estado del servicio</h1>
-          <p className="text-sm text-slate-600">
-            Verificación inicial entre la aplicación web y la API.
-          </p>
+        <header className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
+            <h1 className="text-2xl font-bold text-slate-900">Estado del servicio</h1>
+            <p className="text-sm text-slate-600">
+              Verificación inicial entre la aplicación web y la API.
+            </p>
+          </div>
+          <ProfileMenu />
         </header>
 
         <section
@@ -105,21 +109,22 @@ export function HealthStatusPage() {
             <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm text-teal-900">
               Sesión activa: <strong className="font-semibold">{auth.user.name}</strong> ({auth.user.email})
             </div>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Link
-              to="/login"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
-            >
-              Iniciar sesión
-            </Link>
-            <Link
-              to="/registro"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
-            >
-              Crear cuenta
-            </Link>
-          </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Link
+                to="/login"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
+              >
+                Iniciar sesión
+              </Link>
+              <Link
+                to="/registro"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
+              >
+                Crear cuenta
+              </Link>
+            </div>
+          )}
           <p>Base PWA móvil primero (360 px) · HU-1.1</p>
         </footer>
       </div>

@@ -337,6 +337,47 @@
             "description": "Devuelve los datos básicos del usuario autenticado usando Bearer {{accessToken}}."
           },
           "response": []
+        },
+        {
+          "name": "HU-2.3 - POST /api/v1/auth/logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});",
+                  "pm.collectionVariables.set('accessToken', '');",
+                  "pm.environment.set('accessToken', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revoca el refresh token de la cookie actual, limpia la cookie con Max-Age=0 y limpia accessToken en Postman. Es idempotente (204)."
+          },
+          "response": []
         }
       ]
     }

@@ -138,6 +138,20 @@ public class AuthService {
         return new AuthSessionResult(accessToken, newRawRefreshToken);
     }
 
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            return;
+        }
+        String tokenHash = tokenGenerator.sha256Hex(rawRefreshToken);
+        refreshTokenRepository.findByTokenHash(tokenHash)
+                .filter(token -> !token.isRevoked())
+                .ifPresent(token -> {
+                    token.revoke(clock.instant());
+                    refreshTokenRepository.save(token);
+                });
+    }
+
     private String issueRefreshToken(
             Long userId,
             String familyId,
