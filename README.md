@@ -30,6 +30,8 @@ Aplicación web progresiva (PWA, móvil primero) de finanzas personales con back
 Monei/
 ├── backend/             # API REST Java 21 + Spring Boot + Flyway (Maven Wrapper incluido)
 ├── frontend/            # PWA React + TypeScript + Vite + Tailwind CSS
+├── .githooks/           # Hooks de Git (pre-commit bloquea archivos .env)
+├── .env.example         # Plantilla de variables de entorno sin secretos reales
 ├── docker-compose.yml   # Servicio db (MySQL 8.4) para desarrollo local
 ├── Makefile             # Arranque unificado en Unix/Git Bash/WSL (`make dev`)
 └── dev.ps1              # Arranque unificado en Windows PowerShell (`.\dev.ps1`)
@@ -43,7 +45,24 @@ Monei/
 
 ## Instalación desde un clon limpio
 
-1. Instalar dependencias del frontend:
+1. Activar el hook local que bloquea commits con archivos `.env`:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+2. Copiar `.env.example` a `.env` y reemplazar los valores de ejemplo por tus claves locales:
+
+- **Windows PowerShell:**
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+- **Linux / macOS / Git Bash:**
+  ```bash
+  cp .env.example .env
+  ```
+
+3. Instalar dependencias del frontend:
 
 ```bash
 cd frontend
@@ -51,7 +70,7 @@ npm install
 cd ..
 ```
 
-2. Verificar compilación del backend (usa el Maven Wrapper incluido, no requiere Maven global):
+4. Verificar compilación del backend (usa el Maven Wrapper incluido, no requiere Maven global):
 
 - **Windows PowerShell:**
   ```powershell
@@ -74,20 +93,20 @@ cd ..
 | `DB_ROOT_PASSWORD` | Sí (Docker Compose) | — | Contraseña de `root` en el contenedor MySQL local |
 | `DB_NAME` | No | `monei` | Nombre de la base de datos local |
 | `DB_PORT` | No | `3306` | Puerto expuesto en el host para MySQL |
+| `JWT_SECRET` | Desde `HU-2.2` | — | Clave de firma JWT (mínimo 32 caracteres aleatorios en `.env`) |
 
 Si falta cualquiera de las variables requeridas (`MONEI_API_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`) al iniciar la API en perfil `dev`, la aplicación falla inmediatamente indicando qué variable falta.
+
+> **Seguridad y secretos:** `.env` y `.env.*` (salvo `.env.example`) están ignorados en `.gitignore` y bloqueados por `.githooks/pre-commit`. Nunca guardes secretos en variables `VITE_*` (Vite las expone al navegador). Si un secreto llega a subirse por accidente, **rótalos de inmediato**; borrarlo del historial no basta.
 
 ## Cómo arrancar en local
 
 ### Con un solo comando
 
-Define primero en tu terminal las credenciales locales de base de datos (sin guardar secretos en el repositorio) y ejecuta:
+Con tu archivo `.env` configurado (o definiendo las variables en la terminal), ejecuta:
 
 - **Windows PowerShell:**
   ```powershell
-  $env:DB_USER = "monei"
-  $env:DB_PASSWORD = "<tu-clave-local>"
-  $env:DB_ROOT_PASSWORD = "<tu-clave-root-local>"
   .\dev.ps1
   ```
   También puedes personalizar puertos:
@@ -97,9 +116,6 @@ Define primero en tu terminal las credenciales locales de base de datos (sin gua
 
 - **Linux / macOS / Git Bash / WSL (con `make`):**
   ```bash
-  export DB_USER=monei
-  export DB_PASSWORD='<tu-clave-local>'
-  export DB_ROOT_PASSWORD='<tu-clave-root-local>'
   make dev
   ```
 
@@ -146,3 +162,9 @@ Una vez iniciado, abre `http://localhost:5173`. El frontend consulta `/health` a
   npm --prefix frontend test
   npm --prefix frontend run build
   ```
+
+## Convención de ramas y commits
+
+- `main` se mantiene siempre estable.
+- El trabajo de cada historia se desarrolla en ramas `feature/HU-x.y-descripcion` (por ejemplo, `feature/HU-2.1-registro`).
+- Los mensajes de commit siguen el formato `HU-x.y: descripción corta`.

@@ -5,11 +5,38 @@
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+$envFile = Join-Path $root '.env'
+
+if (Test-Path $envFile) {
+    Get-Content $envFile | ForEach-Object {
+        $line = $_.Trim()
+        if ($line -and -not $line.StartsWith('#')) {
+            $eqIndex = $line.IndexOf('=')
+            if ($eqIndex -gt 0) {
+                $key = $line.Substring(0, $eqIndex).Trim()
+                $val = $line.Substring($eqIndex + 1).Trim()
+                if (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'"))) {
+                    $val = $val.Substring(1, $val.Length - 2)
+                }
+                if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) {
+                    [Environment]::SetEnvironmentVariable($key, $val, 'Process')
+                }
+            }
+        }
+    }
+}
+
+if (-not $PSBoundParameters.ContainsKey('ApiPort') -and -not [string]::IsNullOrWhiteSpace($env:MONEI_API_PORT)) {
+    $ApiPort = [int]$env:MONEI_API_PORT
+}
+if (-not $PSBoundParameters.ContainsKey('FrontendPort') -and -not [string]::IsNullOrWhiteSpace($env:MONEI_FRONTEND_PORT)) {
+    $FrontendPort = [int]$env:MONEI_FRONTEND_PORT
+}
 
 foreach ($varName in @('DB_USER', 'DB_PASSWORD', 'DB_ROOT_PASSWORD')) {
     $value = [Environment]::GetEnvironmentVariable($varName)
     if ([string]::IsNullOrWhiteSpace($value)) {
-        throw "Falta la variable de entorno requerida: $varName. Configúrala antes de ejecutar dev.ps1 (consulta README.md)."
+        throw "Falta la variable de entorno requerida: $varName. Copia .env.example a .env o configúrala antes de ejecutar dev.ps1."
     }
 }
 

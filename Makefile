@@ -1,3 +1,8 @@
+ifneq (,$(wildcard .env))
+include .env
+export
+endif
+
 MONEI_API_PORT ?= 8080
 MONEI_FRONTEND_PORT ?= 5173
 DB_PORT ?= 3306
@@ -7,9 +12,9 @@ DB_URL ?= jdbc:mysql://localhost:$(DB_PORT)/$(DB_NAME)?serverTimezone=UTC&charac
 .PHONY: dev
 
 dev:
-	@test -n "$(DB_USER)" || (echo "Falta DB_USER en el entorno"; exit 1)
-	@test -n "$(DB_PASSWORD)" || (echo "Falta DB_PASSWORD en el entorno"; exit 1)
-	@test -n "$(DB_ROOT_PASSWORD)" || (echo "Falta DB_ROOT_PASSWORD en el entorno"; exit 1)
+	@test -n "$(DB_USER)" || (echo "Falta DB_USER en el entorno o en .env"; exit 1)
+	@test -n "$(DB_PASSWORD)" || (echo "Falta DB_PASSWORD en el entorno o en .env"; exit 1)
+	@test -n "$(DB_ROOT_PASSWORD)" || (echo "Falta DB_ROOT_PASSWORD en el entorno o en .env"; exit 1)
 	@echo "Levantando base de datos MySQL 8..."
 	@docker compose up -d --wait db
 	@echo "Iniciando backend (puerto $(MONEI_API_PORT)) y frontend (puerto $(MONEI_FRONTEND_PORT))..."

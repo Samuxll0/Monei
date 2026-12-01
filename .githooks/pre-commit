@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+set -eu
+
+blocked_files=""
+for file in $(git diff --cached --name-only --diff-filter=ACMR); do
+  base="$(basename "$file")"
+  case "$base" in
+    .env.example)
+      ;;
+    .env|.env.*)
+      blocked_files="${blocked_files}${blocked_files:+
+}  - $file"
+      ;;
+  esac
+done
+
+if [ -n "$blocked_files" ]; then
+  echo "ERROR: Se bloqueó el commit porque intenta incluir archivos .env con posibles secretos:" >&2
+  printf '%s\n' "$blocked_files" >&2
+  echo "Quítalos del área de staging (git reset HEAD <archivo>) y verifica .gitignore." >&2
+  exit 1
+fi

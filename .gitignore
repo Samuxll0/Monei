@@ -1,7 +1,10 @@
 # Variables de entorno locales (nunca subir secretos)
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 
 # Configuración local de agentes
 .agents/
@@ -15,6 +18,11 @@ backend/target/
 frontend/node_modules/
 frontend/dist/
 frontend/dev-dist/
+
+# Volúmenes y datos locales
+volumes/
+.volumes/
+docker-data/
 
 # IDEs y sistema operativo
 .idea/
