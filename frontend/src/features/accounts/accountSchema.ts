@@ -10,16 +10,23 @@ export function normalizeInitialBalance(raw: string): string {
   return trimmed.replace(',', '.');
 }
 
-export const createAccountSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(1, 'Ingresa un nombre para la cuenta.')
-      .max(50, 'El nombre no puede superar los 50 caracteres.'),
-    type: z.enum(['CASH', 'BANK', 'DIGITAL_WALLET', 'CARD'], {
-      required_error: 'Elige un tipo de cuenta.',
-    }),
+const accountBaseSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Ingresa un nombre para la cuenta.')
+    .max(50, 'El nombre no puede superar los 50 caracteres.'),
+  type: z.enum(['CASH', 'BANK', 'DIGITAL_WALLET', 'CARD'], {
+    required_error: 'Elige un tipo de cuenta.',
+  }),
+});
+
+export const updateAccountSchema = accountBaseSchema.extend({
+  initialBalance: z.string(),
+});
+
+export const createAccountSchema = accountBaseSchema
+  .extend({
     initialBalance: z.string(),
   })
   .superRefine((values, ctx) => {
@@ -49,3 +56,4 @@ export const createAccountSchema = z
   });
 
 export type CreateAccountFormValues = z.infer<typeof createAccountSchema>;
+export type UpdateAccountFormValues = z.infer<typeof accountBaseSchema>;

@@ -85,6 +85,10 @@ public class Account {
         this.name = name;
     }
 
+    public void changeType(AccountType type) {
+        this.type = type;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

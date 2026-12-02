@@ -479,4 +479,173 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('reutiliza el formulario en edición precargando nombre y tipo sin saldo inicial y guarda cambios', async () => {
+    const user = userEvent.setup();
+    let currentAccount: AccountWithBalance = {
+      id: 1,
+      name: 'Efectivo',
+      type: 'CASH',
+      currency: 'COP',
+      initialBalance: 100000,
+      balance: 100000,
+      archived: false,
+      isDefault: true,
+      createdAt: '2026-12-02T00:00:00Z',
+      updatedAt: '2026-12-02T00:00:00Z',
+    };
+    let capturedPatchBody: Record<string, unknown> | null = null;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            accounts: [currentAccount],
+            summary: {
+              totalBalance: 100000,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts/1' && method === 'PATCH') {
+        capturedPatchBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        currentAccount = {
+          ...currentAccount,
+          name: String(capturedPatchBody.name),
+          type: capturedPatchBody.type as AccountWithBalance['type'],
+        };
+        return new Response(JSON.stringify(currentAccount), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAccountsPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Editar cuenta Efectivo' }));
+
+    const editSection = screen.getByRole('region', { name: 'Editar cuenta' });
+    const nameInput = within(editSection).getByLabelText('Nombre de la cuenta');
+    expect(nameInput).toHaveValue('Efectivo');
+    expect(within(editSection).getByRole('button', { name: /Efectivo/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(editSection).queryByLabelText(/Saldo inicial/i)).not.toBeInTheDocument();
+    expect(within(editSection).queryByLabelText(/Moneda/i)).not.toBeInTheDocument();
+
+    // Validación de nombre vacío antes de enviar
+    await user.clear(nameInput);
+    await user.click(within(editSection).getByRole('button', { name: 'Guardar cambios' }));
+    expect(await within(editSection).findByText('Ingresa un nombre para la cuenta.')).toBeInTheDocument();
+
+    await user.type(nameInput, 'Cuenta Principal');
+    await user.click(within(editSection).getByRole('button', { name: /Banco/i }));
+    await user.click(within(editSection).getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(
+      await screen.findByText('Cuenta «Cuenta Principal» actualizada correctamente.'),
+    ).toBeInTheDocument();
+    expect(capturedPatchBody).toEqual({ name: 'Cuenta Principal', type: 'BANK' });
+
+    const listRegion = screen.getByRole('region', { name: 'Listado de cuentas' });
+    expect(within(listRegion).getByText('Cuenta Principal')).toBeInTheDocument();
+    expect(within(listRegion).getByText(/Banco · COP/)).toBeInTheDocument();
+    expect(within(listRegion).getByText(/100\.000,00/)).toBeInTheDocument();
+  });
+
+  it('muestra error claro ante nombre duplicado (409) y fallo de red al editar', async () => {
+    const user = userEvent.setup();
+    let patchAttempts = 0;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            accounts: [
+              {
+                id: 1,
+                name: 'Efectivo',
+                type: 'CASH',
+                currency: 'COP',
+                initialBalance: 10000,
+                balance: 10000,
+                archived: false,
+                isDefault: true,
+                createdAt: '2026-12-02T00:00:00Z',
+                updatedAt: '2026-12-02T00:00:00Z',
+              },
+              {
+                id: 2,
+                name: 'Banco',
+                type: 'BANK',
+                currency: 'COP',
+                initialBalance: 20000,
+                balance: 20000,
+                archived: false,
+                isDefault: false,
+                createdAt: '2026-12-02T00:01:00Z',
+                updatedAt: '2026-12-02T00:01:00Z',
+              },
+            ],
+            summary: {
+              totalBalance: 30000,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts/1' && method === 'PATCH') {
+        patchAttempts += 1;
+        if (patchAttempts === 1) {
+          return new Response(
+            JSON.stringify({
+              code: 'ACCOUNT_NAME_ALREADY_EXISTS',
+              message: 'Ya tienes una cuenta activa con ese nombre. Elige otro nombre.',
+              details: [],
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        throw new TypeError('Failed to fetch');
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAccountsPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Editar cuenta Efectivo' }));
+    const editSection = screen.getByRole('region', { name: 'Editar cuenta' });
+    const nameInput = within(editSection).getByLabelText('Nombre de la cuenta');
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Banco');
+    await user.click(within(editSection).getByRole('button', { name: 'Guardar cambios' }));
+
+    expect(
+      await within(editSection).findByText(
+        'Ya tienes una cuenta activa con ese nombre. Elige otro nombre.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(within(editSection).getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => {
+      expect(
+        within(editSection).getByText(
+          'No pudimos actualizar la cuenta. Revisa tu conexión e intenta de nuevo.',
+        ),
+      ).toBeInTheDocument();
+    });
+  });
 });

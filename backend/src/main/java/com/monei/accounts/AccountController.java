@@ -1,13 +1,17 @@
 package com.monei.accounts;
 
 import com.monei.accounts.dto.AccountResponse;
+import com.monei.accounts.dto.AccountWithBalanceResponse;
 import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.accounts.dto.CreateAccountRequest;
+import com.monei.accounts.dto.UpdateAccountRequest;
 import com.monei.auth.CurrentUserProvider;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,5 +45,13 @@ public class AccountController {
         Long userId = currentUserProvider.requireUserId();
         AccountResponse created = accountService.createAccount(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<AccountWithBalanceResponse> updateAccount(
+            @PathVariable Long id,
+            @RequestBody UpdateAccountRequest request) {
+        Long userId = currentUserProvider.requireUserId();
+        return ResponseEntity.ok(accountService.updateAccount(userId, id, request));
     }
 }

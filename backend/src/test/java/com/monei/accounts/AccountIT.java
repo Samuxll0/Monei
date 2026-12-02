@@ -2,6 +2,7 @@ package com.monei.accounts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.monei.AbstractTwoUserIntegrationTest;
 import com.monei.accounts.dto.AccountResponse;
 import com.monei.accounts.dto.AccountWithBalanceResponse;
@@ -34,6 +35,9 @@ class AccountIT extends AbstractTwoUserIntegrationTest {
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private final HttpClient httpClient = HttpClient.newHttpClient();
 
@@ -378,6 +382,218 @@ class AccountIT extends AbstractTwoUserIntegrationTest {
     @Disabled("Se habilita en HU-5.1 al agregar columnas type y to_account_id en transactions")
     void calculatesBalancesWithIncomesExpensesAndTransfers() {
         // Preparada para HU-5.1: verificar saldo = inicial + ingresos - gastos + transf. entrantes - transf. salientes.
+    }
+
+    @Test
+    void updatesAccountNameAndTypeWithoutAlteringBalanceOrInitialBalance() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        AccountResponse created = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Efectivo","type":"CASH","initialBalance":125000.50}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        assertThat(created).isNotNull();
+
+        AccountsListResponse before = getAccounts(userA.accessToken(), "/api/v1/accounts").getBody();
+        assertThat(before).isNotNull();
+        assertThat(before.summary().totalBalance()).isEqualByComparingTo("125000.50");
+
+        HttpResponse<String> patchBoth = patchJson(
+                userA.accessToken(),
+                created.id(),
+                """
+                {"name":"  Efectivo Casa  ","type":"BANK"}
+                """);
+        assertThat(patchBoth.statusCode()).isEqualTo(200);
+        AccountWithBalanceResponse updatedBoth =
+                objectMapper.readValue(patchBoth.body(), AccountWithBalanceResponse.class);
+        assertThat(updatedBoth.name()).isEqualTo("Efectivo Casa");
+        assertThat(updatedBoth.type()).isEqualTo(AccountType.BANK);
+        assertThat(updatedBoth.initialBalance()).isEqualByComparingTo("125000.50");
+        assertThat(updatedBoth.balance()).isEqualByComparingTo("125000.50");
+
+        // Editar conservando el mismo nombre (distintas mayúsculas) y cambiando solo tipo no da conflicto.
+        HttpResponse<String> patchSameName = patchJson(
+                userA.accessToken(),
+                created.id(),
+                """
+                {"name":"efectivo casa","type":"DIGITAL_WALLET"}
+                """);
+        assertThat(patchSameName.statusCode()).isEqualTo(200);
+        AccountWithBalanceResponse updatedSameName =
+                objectMapper.readValue(patchSameName.body(), AccountWithBalanceResponse.class);
+        assertThat(updatedSameName.name()).isEqualTo("efectivo casa");
+        assertThat(updatedSameName.type()).isEqualTo(AccountType.DIGITAL_WALLET);
+        assertThat(updatedSameName.balance()).isEqualByComparingTo("125000.50");
+
+        AccountsListResponse after = getAccounts(userA.accessToken(), "/api/v1/accounts").getBody();
+        assertThat(after).isNotNull();
+        assertThat(after.accounts()).hasSize(1);
+        assertThat(after.accounts().getFirst().name()).isEqualTo("efectivo casa");
+        assertThat(after.accounts().getFirst().type()).isEqualTo(AccountType.DIGITAL_WALLET);
+        assertThat(after.accounts().getFirst().balance()).isEqualByComparingTo("125000.50");
+        assertThat(after.summary().totalBalance()).isEqualByComparingTo("125000.50");
+    }
+
+    @Test
+    void rejectsInvalidOrDuplicateNameAndInvalidTypeOnUpdate() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        AccountResponse first = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Efectivo","type":"CASH","initialBalance":10000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        AccountResponse second = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Banco","type":"BANK","initialBalance":20000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        assertThat(first).isNotNull();
+        assertThat(second).isNotNull();
+
+        for (String invalidPayload : List.of(
+                """
+                {"name":""}
+                """,
+                """
+                {"name":"    "}
+                """,
+                """
+                {"name":"%s"}
+                """.formatted("a".repeat(51)),
+                """
+                {"type":"CRYPTO"}
+                """)) {
+            HttpResponse<String> response = patchJson(userA.accessToken(), first.id(), invalidPayload);
+            assertThat(response.statusCode()).isEqualTo(400);
+            ApiErrorResponse error = objectMapper.readValue(response.body(), ApiErrorResponse.class);
+            assertThat(error.code()).isEqualTo("VALIDATION_ERROR");
+        }
+
+        HttpResponse<String> duplicate = patchJson(
+                userA.accessToken(),
+                first.id(),
+                """
+                {"name":"banco","type":"DIGITAL_WALLET"}
+                """);
+        assertThat(duplicate.statusCode()).isEqualTo(409);
+        ApiErrorResponse conflict = objectMapper.readValue(duplicate.body(), ApiErrorResponse.class);
+        assertThat(conflict.code()).isEqualTo("ACCOUNT_NAME_ALREADY_EXISTS");
+
+        Account unchanged = accountRepository.findByIdAndUserId(first.id(), userA.userId()).orElseThrow();
+        assertThat(unchanged.getName()).isEqualTo("Efectivo");
+        assertThat(unchanged.getType()).isEqualTo(AccountType.CASH);
+    }
+
+    @Test
+    void ignoresInitialBalanceAndCurrencyOnUpdate() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        AccountResponse created = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Efectivo","type":"CASH","initialBalance":45000.75}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        assertThat(created).isNotNull();
+
+        HttpResponse<String> patchWithIgnoredFields = patchJson(
+                userA.accessToken(),
+                created.id(),
+                """
+                {"name":"Efectivo Editado","initialBalance":999999.99,"currency":"USD"}
+                """);
+        assertThat(patchWithIgnoredFields.statusCode()).isEqualTo(200);
+        AccountWithBalanceResponse updated =
+                objectMapper.readValue(patchWithIgnoredFields.body(), AccountWithBalanceResponse.class);
+        assertThat(updated.name()).isEqualTo("Efectivo Editado");
+        assertThat(updated.initialBalance()).isEqualByComparingTo("45000.75");
+        assertThat(updated.balance()).isEqualByComparingTo("45000.75");
+        assertThat(updated.currency()).isEqualTo(Currency.COP);
+
+        HttpResponse<String> patchOnlyIgnored = patchJson(
+                userA.accessToken(),
+                created.id(),
+                """
+                {"initialBalance":0.00,"currency":"EUR"}
+                """);
+        assertThat(patchOnlyIgnored.statusCode()).isEqualTo(200);
+
+        Account persisted = accountRepository.findByIdAndUserId(created.id(), userA.userId()).orElseThrow();
+        assertThat(persisted.getInitialBalance()).isEqualByComparingTo("45000.75");
+        assertThat(persisted.getCurrency()).isEqualTo(Currency.COP);
+    }
+
+    @Test
+    void twoUsersCannotEditEachOthersAccountAndReturns404IdenticalToMissing() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Usuario Uno", "uno@mail.com", "ClaveUno123");
+        TestUserSession userB = createAuthenticatedUser("Usuario Dos", "dos@mail.com", "ClaveDos123");
+
+        AccountResponse accountA = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Cuenta de Uno","type":"CASH","initialBalance":30000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        assertThat(accountA).isNotNull();
+
+        HttpResponse<String> editForeign = patchJson(
+                userB.accessToken(),
+                accountA.id(),
+                """
+                {"name":"Secuestrada","type":"BANK"}
+                """);
+        HttpResponse<String> editMissing = patchJson(
+                userB.accessToken(),
+                999999L,
+                """
+                {"name":"Inexistente","type":"BANK"}
+                """);
+
+        assertThat(editForeign.statusCode()).isEqualTo(404);
+        assertThat(editMissing.statusCode()).isEqualTo(404);
+        ApiErrorResponse foreignError = objectMapper.readValue(editForeign.body(), ApiErrorResponse.class);
+        ApiErrorResponse missingError = objectMapper.readValue(editMissing.body(), ApiErrorResponse.class);
+        assertThat(foreignError.code()).isEqualTo(missingError.code()).isEqualTo("NOT_FOUND");
+        assertThat(foreignError.message()).isEqualTo(missingError.message());
+
+        Account intact = accountRepository.findByIdAndUserId(accountA.id(), userA.userId()).orElseThrow();
+        assertThat(intact.getName()).isEqualTo("Cuenta de Uno");
+        assertThat(intact.getType()).isEqualTo(AccountType.CASH);
+
+        HttpRequest unauthenticatedPatch = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + port + "/api/v1/accounts/" + accountA.id()))
+                .header(HttpHeaders.CONTENT_TYPE, "application/json")
+                .header(HttpHeaders.ACCEPT, "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString("{\"name\":\"Sin Token\"}"))
+                .build();
+        HttpResponse<String> unauthenticatedResponse =
+                httpClient.send(unauthenticatedPatch, HttpResponse.BodyHandlers.ofString());
+        assertThat(unauthenticatedResponse.statusCode()).isEqualTo(401);
+        ApiErrorResponse unauthorizedError =
+                objectMapper.readValue(unauthenticatedResponse.body(), ApiErrorResponse.class);
+        assertThat(unauthorizedError.code()).isEqualTo("UNAUTHORIZED");
+    }
+
+    private HttpResponse<String> patchJson(String accessToken, Long accountId, String jsonBody) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + port + "/api/v1/accounts/" + accountId))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .header(HttpHeaders.CONTENT_TYPE, "application/json")
+                .header(HttpHeaders.ACCEPT, "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private ResponseEntity<AccountsListResponse> getAccounts(String accessToken, String url) {

@@ -38,6 +38,11 @@ export interface CreateAccountPayload {
   initialBalance: string;
 }
 
+export interface UpdateAccountPayload {
+  name: string;
+  type: AccountType;
+}
+
 export const ACCOUNTS_QUERY_KEY = ['accounts'] as const;
 
 export const ACCOUNT_TYPES: ReadonlyArray<{
@@ -70,6 +75,19 @@ export async function listAccounts(includeArchived = false): Promise<AccountsLis
 export async function createAccount(payload: CreateAccountPayload): Promise<AccountItem> {
   return apiFetch<AccountItem>('/api/v1/accounts', {
     method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAccount(
+  id: number,
+  payload: UpdateAccountPayload,
+): Promise<AccountWithBalance> {
+  return apiFetch<AccountWithBalance>(`/api/v1/accounts/${id}`, {
+    method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
     },

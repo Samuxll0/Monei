@@ -5,6 +5,7 @@ import com.monei.accounts.dto.AccountSummaryResponse;
 import com.monei.accounts.dto.AccountWithBalanceResponse;
 import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.accounts.dto.CreateAccountRequest;
+import com.monei.accounts.dto.UpdateAccountRequest;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
 import com.monei.users.UserRepository;
@@ -88,6 +89,42 @@ public class AccountService {
         Account account = new Account(userId, normalizedName, type, currency, initialBalance, isDefault);
         Account saved = accountRepository.save(account);
         return AccountResponse.from(saved);
+    }
+
+    @Transactional
+    public AccountWithBalanceResponse updateAccount(
+            Long userId,
+            Long accountId,
+            UpdateAccountRequest request) {
+        verifyActiveUser(userId);
+
+        Account account = accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> ApiException.notFound("Cuenta no encontrada."));
+
+        if (request.name() != null) {
+            String normalizedName = normalizeAndValidateName(request.name());
+            if (!account.isArchived()
+                    && accountRepository.existsByUserIdAndArchivedFalseAndNameIgnoreCaseAndIdNot(
+                            userId,
+                            normalizedName,
+                            account.getId())) {
+                throw new ApiException(
+                        HttpStatus.CONFLICT,
+                        "ACCOUNT_NAME_ALREADY_EXISTS",
+                        "Ya tienes una cuenta activa con ese nombre. Elige otro nombre.");
+            }
+            account.rename(normalizedName);
+        }
+
+        if (request.type() != null) {
+            account.changeType(request.type());
+        }
+
+        Account saved = accountRepository.saveAndFlush(account);
+        BigDecimal balance = accountBalanceService
+                .calculateBalancesByAccountId(userId, List.of(saved))
+                .get(saved.getId());
+        return AccountWithBalanceResponse.from(saved, balance);
     }
 
     private void verifyActiveUser(Long userId) {

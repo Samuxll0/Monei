@@ -3,16 +3,33 @@ import { useForm } from 'react-hook-form';
 import {
   createAccountSchema,
   normalizeInitialBalance,
+  updateAccountSchema,
   type CreateAccountFormValues,
 } from './accountSchema';
-import { ACCOUNT_TYPES, type AccountType, type CreateAccountPayload } from './accountsApi';
+import {
+  ACCOUNT_TYPES,
+  type AccountType,
+  type CreateAccountPayload,
+  type UpdateAccountPayload,
+} from './accountsApi';
 
-interface AccountFormProps {
-  onSubmitAccount: (payload: CreateAccountPayload) => Promise<void>;
-  onCancel?: () => void;
-  serverError: string | null;
-  isSubmitting: boolean;
-}
+type AccountFormProps =
+  | {
+      mode?: 'create';
+      initialValues?: undefined;
+      onSubmitAccount: (payload: CreateAccountPayload) => Promise<void>;
+      onCancel?: () => void;
+      serverError: string | null;
+      isSubmitting: boolean;
+    }
+  | {
+      mode: 'edit';
+      initialValues: UpdateAccountPayload;
+      onSubmitAccount: (payload: UpdateAccountPayload) => Promise<void>;
+      onCancel: () => void;
+      serverError: string | null;
+      isSubmitting: boolean;
+    };
 
 export function AccountTypeIcon({
   type,
@@ -94,12 +111,10 @@ export function AccountTypeIcon({
   }
 }
 
-export function AccountForm({
-  onSubmitAccount,
-  onCancel,
-  serverError,
-  isSubmitting,
-}: AccountFormProps) {
+export function AccountForm(props: AccountFormProps) {
+  const { mode = 'create', initialValues, onCancel, serverError, isSubmitting } = props;
+  const isEdit = mode === 'edit';
+
   const {
     register,
     watch,
@@ -108,10 +123,10 @@ export function AccountForm({
     reset,
     formState: { errors },
   } = useForm<CreateAccountFormValues>({
-    resolver: zodResolver(createAccountSchema),
+    resolver: zodResolver(isEdit ? updateAccountSchema : createAccountSchema),
     defaultValues: {
-      name: '',
-      type: 'CASH',
+      name: initialValues?.name ?? '',
+      type: initialValues?.type ?? 'CASH',
       initialBalance: '',
     },
   });
@@ -120,12 +135,19 @@ export function AccountForm({
 
   const onValidSubmit = async (values: CreateAccountFormValues) => {
     try {
-      await onSubmitAccount({
-        name: values.name.trim(),
-        type: values.type,
-        initialBalance: normalizeInitialBalance(values.initialBalance),
-      });
-      reset({ name: '', type: 'CASH', initialBalance: '' });
+      if (props.mode === 'edit') {
+        await props.onSubmitAccount({
+          name: values.name.trim(),
+          type: values.type,
+        });
+      } else {
+        await props.onSubmitAccount({
+          name: values.name.trim(),
+          type: values.type,
+          initialBalance: normalizeInitialBalance(values.initialBalance),
+        });
+        reset({ name: '', type: 'CASH', initialBalance: '' });
+      }
     } catch {
       // El estado de error de servidor se gestiona y muestra en serverError.
     }
@@ -133,14 +155,18 @@ export function AccountForm({
 
   return (
     <section
-      aria-label="Crear nueva cuenta"
+      aria-label={isEdit ? 'Editar cuenta' : 'Crear nueva cuenta'}
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Nueva cuenta</h2>
+          <h2 className="text-lg font-semibold text-slate-900">
+            {isEdit ? 'Editar cuenta' : 'Nueva cuenta'}
+          </h2>
           <p className="text-sm text-slate-600">
-            Registra dónde tienes tu dinero para empezar a controlarlo.
+            {isEdit
+              ? 'Actualiza el nombre o tipo sin modificar el saldo ni los movimientos.'
+              : 'Registra dónde tienes tu dinero para empezar a controlarlo.'}
           </p>
         </div>
         {onCancel ? (
@@ -229,38 +255,40 @@ export function AccountForm({
           ) : null}
         </fieldset>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="account-initial-balance"
-            className="block text-sm font-medium text-slate-800"
-          >
-            Saldo inicial (COP)
-          </label>
-          <input
-            id="account-initial-balance"
-            type="text"
-            inputMode="decimal"
-            placeholder="0.00"
-            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
-            aria-invalid={errors.initialBalance ? 'true' : 'false'}
-            {...register('initialBalance')}
-          />
-          <p className="text-xs text-slate-500">
-            Si lo dejas vacío, iniciará en $ 0,00. Solo las tarjetas admiten saldo negativo.
-          </p>
-          {errors.initialBalance ? (
-            <p role="alert" className="text-sm text-red-700">
-              {errors.initialBalance.message}
+        {!isEdit ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="account-initial-balance"
+              className="block text-sm font-medium text-slate-800"
+            >
+              Saldo inicial (COP)
+            </label>
+            <input
+              id="account-initial-balance"
+              type="text"
+              inputMode="decimal"
+              placeholder="0.00"
+              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+              aria-invalid={errors.initialBalance ? 'true' : 'false'}
+              {...register('initialBalance')}
+            />
+            <p className="text-xs text-slate-500">
+              Si lo dejas vacío, iniciará en $ 0,00. Solo las tarjetas admiten saldo negativo.
             </p>
-          ) : null}
-        </div>
+            {errors.initialBalance ? (
+              <p role="alert" className="text-sm text-red-700">
+                {errors.initialBalance.message}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <button
           type="submit"
           disabled={isSubmitting}
           className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
         >
-          {isSubmitting ? 'Guardando…' : 'Guardar cuenta'}
+          {isSubmitting ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Guardar cuenta'}
         </button>
       </form>
     </section>

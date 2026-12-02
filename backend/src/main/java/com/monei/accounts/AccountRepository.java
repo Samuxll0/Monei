@@ -34,5 +34,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     boolean existsByUserIdAndArchivedFalseAndNameIgnoreCase(Long userId, String name);
 
+    boolean existsByUserIdAndArchivedFalseAndNameIgnoreCaseAndIdNot(Long userId, String name, Long id);
+
     boolean existsByUserIdAndArchivedFalse(Long userId);
 }

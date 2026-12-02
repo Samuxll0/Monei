@@ -746,6 +746,72 @@
             "description": "Lista las cuentas del usuario autenticado con su saldo calculado y el resumen total de activas."
           },
           "response": []
+        },
+        {
+          "name": "HU-3.3 - PATCH /api/v1/accounts/{id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve la cuenta actualizada manteniendo saldo', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'name', 'type', 'currency', 'initialBalance', 'balance', 'archived', 'isDefault', 'createdAt', 'updatedAt');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Efectivo principal\",\n  \"type\": \"BANK\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts",
+                "1"
+              ]
+            },
+            "description": "Edita el nombre o tipo de una cuenta del usuario autenticado sin alterar saldo inicial ni moneda."
+          },
+          "response": []
         }
       ]
     }

@@ -10,14 +10,18 @@ import {
   formatCurrency,
   getAccountTypeLabel,
   listAccounts,
+  updateAccount,
+  type AccountWithBalance,
   type CreateAccountPayload,
+  type UpdateAccountPayload,
 } from './accountsApi';
 
 export function AccountsPage() {
   const queryClient = useQueryClient();
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<AccountWithBalance | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [createdBanner, setCreatedBanner] = useState<string | null>(null);
+  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ACCOUNTS_QUERY_KEY,
@@ -29,8 +33,8 @@ export function AccountsPage() {
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
       setServerError(null);
-      setCreatedBanner(`Cuenta «${created.name}» creada correctamente.`);
-      setIsFormOpen(false);
+      setFeedbackBanner(`Cuenta «${created.name}» creada correctamente.`);
+      setIsCreateOpen(false);
     },
     onError: (error) => {
       if (error instanceof ApiRequestError) {
@@ -41,21 +45,63 @@ export function AccountsPage() {
     },
   });
 
-  const handleOpenForm = () => {
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: UpdateAccountPayload }) =>
+      updateAccount(id, payload),
+    onSuccess: async (updated) => {
+      await queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
+      setServerError(null);
+      setFeedbackBanner(`Cuenta «${updated.name}» actualizada correctamente.`);
+      setEditingAccount(null);
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError) {
+        setServerError(error.message);
+      } else {
+        setServerError('No pudimos actualizar la cuenta. Revisa tu conexión e intenta de nuevo.');
+      }
+    },
+  });
+
+  const handleOpenCreateForm = () => {
     setServerError(null);
-    setCreatedBanner(null);
-    setIsFormOpen(true);
+    setFeedbackBanner(null);
+    setEditingAccount(null);
+    setIsCreateOpen(true);
   };
 
-  const handleSubmitAccount = async (payload: CreateAccountPayload) => {
+  const handleOpenEditForm = (account: AccountWithBalance) => {
     setServerError(null);
-    setCreatedBanner(null);
+    setFeedbackBanner(null);
+    setIsCreateOpen(false);
+    setEditingAccount(account);
+  };
+
+  const handleCloseForm = () => {
+    setServerError(null);
+    setIsCreateOpen(false);
+    setEditingAccount(null);
+  };
+
+  const handleCreateAccount = async (payload: CreateAccountPayload) => {
+    setServerError(null);
+    setFeedbackBanner(null);
     await createMutation.mutateAsync(payload);
+  };
+
+  const handleUpdateAccount = async (payload: UpdateAccountPayload) => {
+    if (!editingAccount) {
+      return;
+    }
+    setServerError(null);
+    setFeedbackBanner(null);
+    await updateMutation.mutateAsync({ id: editingAccount.id, payload });
   };
 
   const accounts = accountsQuery.data?.accounts ?? [];
   const summary = accountsQuery.data?.summary;
   const isTotalNegative = (summary?.totalBalance ?? 0) < 0;
+  const isFormOpen = isCreateOpen || editingAccount !== null;
 
   return (
     <main className="min-h-dvh bg-slate-50 text-slate-900">
@@ -159,7 +205,7 @@ export function AccountsPage() {
               {!isFormOpen ? (
                 <button
                   type="button"
-                  onClick={handleOpenForm}
+                  onClick={handleOpenCreateForm}
                   className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                 >
                   Nueva cuenta
@@ -167,22 +213,34 @@ export function AccountsPage() {
               ) : null}
             </div>
 
-            {createdBanner ? (
+            {feedbackBanner ? (
               <div
                 role="status"
                 className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
               >
-                {createdBanner}
+                {feedbackBanner}
               </div>
             ) : null}
 
-            {isFormOpen ? (
+            {editingAccount ? (
               <AccountForm
-                onSubmitAccount={handleSubmitAccount}
-                onCancel={() => {
-                  setServerError(null);
-                  setIsFormOpen(false);
+                key={`edit-${editingAccount.id}`}
+                mode="edit"
+                initialValues={{
+                  name: editingAccount.name,
+                  type: editingAccount.type,
                 }}
+                onSubmitAccount={handleUpdateAccount}
+                onCancel={handleCloseForm}
+                serverError={serverError}
+                isSubmitting={updateMutation.isPending}
+              />
+            ) : isCreateOpen ? (
+              <AccountForm
+                key="create"
+                mode="create"
+                onSubmitAccount={handleCreateAccount}
+                onCancel={handleCloseForm}
                 serverError={serverError}
                 isSubmitting={createMutation.isPending}
               />
@@ -198,7 +256,7 @@ export function AccountsPage() {
                 </p>
                 <button
                   type="button"
-                  onClick={handleOpenForm}
+                  onClick={handleOpenCreateForm}
                   className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                 >
                   Crear primera cuenta
@@ -214,41 +272,53 @@ export function AccountsPage() {
                     return (
                       <li
                         key={account.id}
-                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                            <AccountTypeIcon type={account.type} className="h-6 w-6" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="truncate text-base font-semibold text-slate-900">
-                                {account.name}
-                              </p>
-                              {account.isDefault ? (
-                                <span className="inline-flex items-center rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
-                                  Predeterminada
-                                </span>
-                              ) : null}
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                              <AccountTypeIcon type={account.type} className="h-6 w-6" />
                             </div>
-                            <p className="text-xs text-slate-500">
-                              {getAccountTypeLabel(account.type)} · {account.currency}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="truncate text-base font-semibold text-slate-900">
+                                  {account.name}
+                                </p>
+                                {account.isDefault ? (
+                                  <span className="inline-flex items-center rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                                    Predeterminada
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-xs text-slate-500">
+                                {getAccountTypeLabel(account.type)} · {account.currency}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <p
+                              className={`text-base font-semibold ${
+                                isNegative ? 'text-red-700' : 'text-slate-900'
+                              }`}
+                            >
+                              {formatCurrency(account.balance, account.currency)}
                             </p>
+                            {isNegative ? (
+                              <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
+                                Saldo negativo
+                              </span>
+                            ) : null}
                           </div>
                         </div>
-                        <div className="shrink-0 text-right">
-                          <p
-                            className={`text-base font-semibold ${
-                              isNegative ? 'text-red-700' : 'text-slate-900'
-                            }`}
+                        <div className="mt-3 flex justify-end border-t border-slate-100 pt-2.5">
+                          <button
+                            type="button"
+                            aria-label={`Editar cuenta ${account.name}`}
+                            onClick={() => handleOpenEditForm(account)}
+                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                           >
-                            {formatCurrency(account.balance, account.currency)}
-                          </p>
-                          {isNegative ? (
-                            <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
-                              Saldo negativo
-                            </span>
-                          ) : null}
+                            Editar
+                          </button>
                         </div>
                       </li>
                     );
