@@ -934,9 +934,10 @@
                   "  pm.response.to.have.status(200);",
                   "});",
                   "const body = pm.response.json();",
-                  "pm.test('Devuelve categorías con color, ícono e indicador isDefault', function () {",
+                  "pm.test('Devuelve categorías anidadas con color, ícono, isDefault y children', function () {",
                   "  pm.expect(body).to.be.an('array').that.is.not.empty;",
-                  "  pm.expect(body[0]).to.include.all.keys('id', 'name', 'type', 'color', 'icon', 'parentId', 'isDefault');",
+                  "  pm.expect(body[0]).to.include.all.keys('id', 'name', 'type', 'color', 'icon', 'parentId', 'isDefault', 'children');",
+                  "  pm.expect(body[0].children).to.be.an('array');",
                   "});"
                 ]
               }
@@ -1044,6 +1045,73 @@
               ]
             },
             "description": "Crea una categoría personalizada validando nombre único por tipo (sin mayúsculas ni tildes), color de paleta e ícono permitido."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-4.3 - POST /api/v1/categories (subcategoría)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve subcategoría con parentId y tipo heredado', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'name', 'type', 'color', 'icon', 'parentId', 'isDefault', 'children');",
+                  "  pm.expect(body.parentId).to.be.a('number');",
+                  "  pm.expect(body.isDefault).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mercado\",\n  \"parentId\": 1,\n  \"color\": \"#F97316\",\n  \"icon\": \"shopping-bag\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories"
+              ]
+            },
+            "description": "Crea una subcategoría bajo parentId (reemplaza parentId por un id real de categoría raíz del usuario); hereda el type del padre."
           },
           "response": []
         }

@@ -19,6 +19,7 @@ const EXPENSE_FIXTURES: CategoryItem[] = [
     icon: 'utensils',
     parentId: null,
     isDefault: false,
+    children: [],
   },
   {
     id: 2,
@@ -28,6 +29,7 @@ const EXPENSE_FIXTURES: CategoryItem[] = [
     icon: 'car',
     parentId: null,
     isDefault: false,
+    children: [],
   },
   {
     id: 3,
@@ -37,6 +39,7 @@ const EXPENSE_FIXTURES: CategoryItem[] = [
     icon: 'ellipsis',
     parentId: null,
     isDefault: true,
+    children: [],
   },
 ];
 
@@ -49,6 +52,7 @@ const INCOME_FIXTURES: CategoryItem[] = [
     icon: 'briefcase',
     parentId: null,
     isDefault: false,
+    children: [],
   },
   {
     id: 8,
@@ -58,6 +62,7 @@ const INCOME_FIXTURES: CategoryItem[] = [
     icon: 'wallet',
     parentId: null,
     isDefault: true,
+    children: [],
   },
 ];
 
@@ -253,6 +258,7 @@ describe('Crear categoría personalizada (HU-4.2)', () => {
           icon: 'briefcase',
           parentId: null,
           isDefault: false,
+          children: [],
         };
         incomeCategories = [...incomeCategories, created];
         return new Response(JSON.stringify(created), {
@@ -345,5 +351,147 @@ describe('Crear categoría personalizada (HU-4.2)', () => {
     ).toBeInTheDocument();
     expect(postAttempts).toBe(1);
     expect(screen.getByRole('region', { name: 'Crear categoría' })).toBeInTheDocument();
+  });
+});
+
+describe('Subcategorías (HU-4.3)', () => {
+  beforeEach(() => {
+    clearAuthSessionState();
+    clearAuthApiCache();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    clearAuthSessionState();
+    clearAuthApiCache();
+    vi.restoreAllMocks();
+  });
+
+  it('expande una categoría, crea una subcategoría heredando el tipo y la muestra anidada', async () => {
+    const user = userEvent.setup();
+    let expenseCategories: CategoryItem[] = [
+      {
+        ...EXPENSE_FIXTURES[0]!,
+        children: [
+          {
+            id: 11,
+            name: 'Restaurantes',
+            type: 'EXPENSE',
+            color: '#F97316',
+            icon: 'utensils',
+            parentId: 1,
+            isDefault: false,
+            children: [],
+          },
+        ],
+      },
+      ...EXPENSE_FIXTURES.slice(1),
+    ];
+    let createdPayload: unknown = null;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/categories?type=EXPENSE') {
+        return new Response(JSON.stringify(expenseCategories), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories' && init?.method === 'POST') {
+        expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+        createdPayload = JSON.parse(String(init.body));
+        const created: CategoryItem = {
+          id: 12,
+          name: 'Mercado',
+          type: 'EXPENSE',
+          color: '#D97706',
+          icon: 'shopping-bag',
+          parentId: 1,
+          isDefault: false,
+          children: [],
+        };
+        expenseCategories = expenseCategories.map((cat) =>
+          cat.id === 1 ? { ...cat, children: [...cat.children, created] } : cat,
+        );
+        return new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    renderCategoriesPage();
+    const comidaToggle = await screen.findByRole('button', { name: /Comida/i });
+    expect(comidaToggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(comidaToggle);
+    expect(comidaToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Restaurantes')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /\+ Agregar subcategoría/i }));
+
+    const formSection = screen.getByRole('region', { name: 'Crear subcategoría' });
+    expect(within(formSection).queryByRole('button', { name: 'Gasto' })).not.toBeInTheDocument();
+    expect(within(formSection).queryByRole('button', { name: 'Ingreso' })).not.toBeInTheDocument();
+
+    await user.type(within(formSection).getByLabelText('Nombre de la subcategoría'), 'Mercado');
+    await user.click(within(formSection).getByRole('button', { name: 'Color Ámbar' }));
+    await user.click(within(formSection).getByRole('button', { name: 'Ícono Compras' }));
+    await user.click(within(formSection).getByRole('button', { name: 'Guardar subcategoría' }));
+
+    await waitFor(() => {
+      expect(createdPayload).toEqual({
+        name: 'Mercado',
+        color: '#D97706',
+        icon: 'shopping-bag',
+        parentId: 1,
+      });
+    });
+
+    expect(screen.queryByRole('region', { name: 'Crear subcategoría' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Mercado')).toBeInTheDocument();
+  });
+
+  it('muestra error 409 al repetir nombre de subcategoría en el mismo padre', async () => {
+    const user = userEvent.setup();
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/categories?type=EXPENSE') {
+        return new Response(JSON.stringify(EXPENSE_FIXTURES), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            code: 'CATEGORY_NAME_ALREADY_EXISTS',
+            message: 'Ya tienes una subcategoría con ese nombre en esta categoría. Elige otro nombre.',
+            details: [],
+          }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    renderCategoriesPage();
+    await user.click(await screen.findByRole('button', { name: /Comida/i }));
+    expect(screen.getByText('Aún no tiene subcategorías.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /\+ Agregar subcategoría/i }));
+    const formSection = screen.getByRole('region', { name: 'Crear subcategoría' });
+    await user.type(within(formSection).getByLabelText('Nombre de la subcategoría'), 'Mercado');
+    await user.click(within(formSection).getByRole('button', { name: 'Guardar subcategoría' }));
+
+    expect(
+      await within(formSection).findByText(
+        'Ya tienes una subcategoría con ese nombre en esta categoría. Elige otro nombre.',
+      ),
+    ).toBeInTheDocument();
   });
 });

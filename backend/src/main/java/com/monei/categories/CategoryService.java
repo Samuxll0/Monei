@@ -6,15 +6,18 @@ import com.monei.common.error.ApiException;
 import com.monei.users.UserRepository;
 import com.monei.users.UserStatus;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Casos de uso de consulta y creación de categorías del usuario autenticado.
+ * Casos de uso de consulta y creación de categorías y subcategorías del usuario autenticado.
  */
 @Service
 public class CategoryService {
@@ -38,8 +41,20 @@ public class CategoryService {
                 ? categoryRepository.findAllByUserIdAndTypeOrdered(userId, type)
                 : categoryRepository.findAllByUserIdOrdered(userId);
 
+        Map<Long, List<CategoryResponse>> childrenByParentId = new LinkedHashMap<>();
+        for (Category category : categories) {
+            if (category.getParentId() != null) {
+                childrenByParentId
+                        .computeIfAbsent(category.getParentId(), ignored -> new ArrayList<>())
+                        .add(CategoryResponse.from(category));
+            }
+        }
+
         return categories.stream()
-                .map(CategoryResponse::from)
+                .filter(category -> category.getParentId() == null)
+                .map(root -> CategoryResponse.from(
+                        root,
+                        childrenByParentId.getOrDefault(root.getId(), List.of())))
                 .toList();
     }
 
@@ -52,23 +67,22 @@ public class CategoryService {
         }
 
         String trimmedName = normalizeAndValidateName(request.name());
+        String uniquenessKey = normalizeForUniqueness(trimmedName);
+
+        if (request.parentId() != null) {
+            return createSubcategory(userId, request, trimmedName, uniquenessKey);
+        }
+
         CategoryType type = request.type();
         if (type == null) {
             throw validationError("type: El tipo de categoría es obligatorio.");
         }
 
-        String normalizedColor = CategoryCatalog.normalizeColor(request.color());
-        if (!CategoryCatalog.isAllowedColor(normalizedColor)) {
-            throw validationError("color: Selecciona un color válido de la paleta permitida.");
-        }
+        String normalizedColor = resolveColor(request.color(), null);
+        String normalizedIcon = resolveIcon(request.icon(), null);
 
-        String normalizedIcon = CategoryCatalog.normalizeIcon(request.icon());
-        if (!CategoryCatalog.isAllowedIcon(normalizedIcon)) {
-            throw validationError("icon: Selecciona un ícono válido de la lista permitida.");
-        }
-
-        String uniquenessKey = normalizeForUniqueness(trimmedName);
         boolean duplicateExists = categoryRepository.findAllByUserIdAndTypeOrdered(userId, type).stream()
+                .filter(existing -> existing.getParentId() == null)
                 .map(Category::getName)
                 .map(CategoryService::normalizeForUniqueness)
                 .anyMatch(uniquenessKey::equals);
@@ -90,6 +104,73 @@ public class CategoryService {
                 false);
         Category saved = categoryRepository.save(category);
         return CategoryResponse.from(saved);
+    }
+
+    private CategoryResponse createSubcategory(
+            Long userId,
+            CreateCategoryRequest request,
+            String trimmedName,
+            String uniquenessKey) {
+        Category parent = categoryRepository.findByIdAndUserId(request.parentId(), userId)
+                .orElseThrow(() -> ApiException.notFound("Categoría padre no encontrada."));
+
+        if (parent.getParentId() != null) {
+            throw validationError("parentId: No se pueden crear subcategorías dentro de otra subcategoría.");
+        }
+
+        if (request.type() != null && request.type() != parent.getType()) {
+            throw validationError("type: La subcategoría hereda el tipo de su categoría padre.");
+        }
+
+        String resolvedColor = resolveColor(request.color(), parent.getColor());
+        String resolvedIcon = resolveIcon(request.icon(), parent.getIcon());
+
+        boolean duplicateExists = categoryRepository
+                .findAllByUserIdAndParentIdOrdered(userId, parent.getId())
+                .stream()
+                .map(Category::getName)
+                .map(CategoryService::normalizeForUniqueness)
+                .anyMatch(uniquenessKey::equals);
+
+        if (duplicateExists) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "CATEGORY_NAME_ALREADY_EXISTS",
+                    "Ya tienes una subcategoría con ese nombre en esta categoría. Elige otro nombre.");
+        }
+
+        Category subcategory = new Category(
+                userId,
+                trimmedName,
+                parent.getType(),
+                resolvedColor,
+                resolvedIcon,
+                parent.getId(),
+                false);
+        Category saved = categoryRepository.save(subcategory);
+        return CategoryResponse.from(saved);
+    }
+
+    private static String resolveColor(String rawColor, String fallbackColor) {
+        if (fallbackColor != null && (rawColor == null || rawColor.isBlank())) {
+            return fallbackColor;
+        }
+        String normalized = CategoryCatalog.normalizeColor(rawColor);
+        if (!CategoryCatalog.isAllowedColor(normalized)) {
+            throw validationError("color: Selecciona un color válido de la paleta permitida.");
+        }
+        return normalized;
+    }
+
+    private static String resolveIcon(String rawIcon, String fallbackIcon) {
+        if (fallbackIcon != null && (rawIcon == null || rawIcon.isBlank())) {
+            return fallbackIcon;
+        }
+        String normalized = CategoryCatalog.normalizeIcon(rawIcon);
+        if (!CategoryCatalog.isAllowedIcon(normalized)) {
+            throw validationError("icon: Selecciona un ícono válido de la lista permitida.");
+        }
+        return normalized;
     }
 
     private void verifyActiveUser(Long userId) {

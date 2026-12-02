@@ -1,6 +1,7 @@
 package com.monei.categories;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +12,8 @@ import org.springframework.data.repository.query.Param;
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     boolean existsByUserId(Long userId);
+
+    Optional<Category> findByIdAndUserId(Long id, Long userId);
 
     List<Category> findAllByUserId(Long userId);
 
@@ -31,4 +34,14 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     List<Category> findAllByUserIdAndTypeOrdered(
             @Param("userId") Long userId,
             @Param("type") CategoryType type);
+
+    @Query("""
+            SELECT c
+            FROM Category c
+            WHERE c.userId = :userId AND c.parentId = :parentId
+            ORDER BY c.id ASC
+            """)
+    List<Category> findAllByUserIdAndParentIdOrdered(
+            @Param("userId") Long userId,
+            @Param("parentId") Long parentId);
 }

@@ -10,13 +10,15 @@ export interface CategoryItem {
   icon: string;
   parentId: number | null;
   isDefault: boolean;
+  children: CategoryItem[];
 }
 
 export interface CreateCategoryPayload {
   name: string;
-  type: CategoryType;
+  type?: CategoryType;
   color: string;
   icon: string;
+  parentId?: number | null;
 }
 
 export interface CategoryColorOption {

@@ -421,6 +421,242 @@ class CategoryIT extends AbstractTwoUserIntegrationTest {
         assertThat(unauthenticatedCreate.getBody().code()).isEqualTo("UNAUTHORIZED");
     }
 
+    @Test
+    void createsSubcategoriesInheritingTypeAndReturnsNestedChildrenInList() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        CategoryResponse[] initialExpenses = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class).getBody();
+        CategoryResponse comida = Arrays.stream(initialExpenses)
+                .filter(cat -> "Comida".equals(cat.name()))
+                .findFirst()
+                .orElseThrow();
+
+        ResponseEntity<CategoryResponse> mercado = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Mercado", null, "#D97706", "shopping-bag", comida.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(mercado.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(mercado.getBody()).isNotNull();
+        assertThat(mercado.getBody().name()).isEqualTo("Mercado");
+        assertThat(mercado.getBody().type()).isEqualTo(CategoryType.EXPENSE);
+        assertThat(mercado.getBody().parentId()).isEqualTo(comida.id());
+        assertThat(mercado.getBody().color()).isEqualTo("#D97706");
+        assertThat(mercado.getBody().icon()).isEqualTo("shopping-bag");
+        assertThat(mercado.getBody().isDefault()).isFalse();
+        assertThat(mercado.getBody().children()).isEmpty();
+
+        ResponseEntity<CategoryResponse> restaurantes = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Restaurantes", null, null, null, comida.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(restaurantes.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(restaurantes.getBody()).isNotNull();
+        assertThat(restaurantes.getBody().type()).isEqualTo(CategoryType.EXPENSE);
+        assertThat(restaurantes.getBody().color()).isEqualTo(comida.color());
+        assertThat(restaurantes.getBody().icon()).isEqualTo(comida.icon());
+
+        CategoryResponse[] initialIncomes = restTemplate.exchange(
+                "/api/v1/categories?type=INCOME",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class).getBody();
+        CategoryResponse salario = Arrays.stream(initialIncomes)
+                .filter(cat -> "Salario".equals(cat.name()))
+                .findFirst()
+                .orElseThrow();
+
+        ResponseEntity<CategoryResponse> bonos = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Bonos", null, "#10B981", "gift", salario.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(bonos.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(bonos.getBody()).isNotNull();
+        assertThat(bonos.getBody().type()).isEqualTo(CategoryType.INCOME);
+
+        ResponseEntity<CategoryResponse[]> nestedExpenses = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class);
+        assertThat(nestedExpenses.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<CategoryResponse> expenseRoots = Arrays.asList(nestedExpenses.getBody());
+        assertThat(expenseRoots).hasSize(6);
+        assertThat(expenseRoots).extracting(CategoryResponse::name)
+                .doesNotContain("Mercado", "Restaurantes");
+        CategoryResponse comidaWithChildren = expenseRoots.stream()
+                .filter(cat -> "Comida".equals(cat.name()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(comidaWithChildren.children())
+                .extracting(CategoryResponse::name)
+                .containsExactly("Mercado", "Restaurantes");
+    }
+
+    @Test
+    void rejectsThirdLevelSubcategoryAndMismatchedType() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        CategoryResponse[] initialExpenses = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class).getBody();
+        CategoryResponse comida = Arrays.stream(initialExpenses)
+                .filter(cat -> "Comida".equals(cat.name()))
+                .findFirst()
+                .orElseThrow();
+
+        ResponseEntity<CategoryResponse> child = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Mercado", null, "#F97316", "shopping-bag", comida.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(child.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        ResponseEntity<ApiErrorResponse> thirdLevel = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Frutas", null, "#F97316", "utensils", child.getBody().id()),
+                        bearerHeaders(accessToken)),
+                ApiErrorResponse.class);
+        assertThat(thirdLevel.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(thirdLevel.getBody()).isNotNull();
+        assertThat(thirdLevel.getBody().code()).isEqualTo("VALIDATION_ERROR");
+
+        ResponseEntity<ApiErrorResponse> mismatchedType = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Café", CategoryType.INCOME, "#F97316", "coffee", comida.id()),
+                        bearerHeaders(accessToken)),
+                ApiErrorResponse.class);
+        assertThat(mismatchedType.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(mismatchedType.getBody()).isNotNull();
+        assertThat(mismatchedType.getBody().code()).isEqualTo("VALIDATION_ERROR");
+    }
+
+    @Test
+    void rejectsDuplicateSubcategoryNameWithinSameParentButAllowsSameNameInDifferentParent() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        CategoryResponse[] initialExpenses = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class).getBody();
+        CategoryResponse comida = Arrays.stream(initialExpenses)
+                .filter(cat -> "Comida".equals(cat.name()))
+                .findFirst()
+                .orElseThrow();
+        CategoryResponse transporte = Arrays.stream(initialExpenses)
+                .filter(cat -> "Transporte".equals(cat.name()))
+                .findFirst()
+                .orElseThrow();
+
+        ResponseEntity<CategoryResponse> first = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Café", null, "#D97706", "coffee", comida.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        for (String duplicate : List.of("Café", "cafe", "CAFÉ")) {
+            ResponseEntity<ApiErrorResponse> conflict = restTemplate.exchange(
+                    "/api/v1/categories",
+                    HttpMethod.POST,
+                    new HttpEntity<>(
+                            new CreateCategoryRequest(duplicate, null, "#D97706", "coffee", comida.id()),
+                            bearerHeaders(accessToken)),
+                    ApiErrorResponse.class);
+            assertThat(conflict.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(conflict.getBody()).isNotNull();
+            assertThat(conflict.getBody().code()).isEqualTo("CATEGORY_NAME_ALREADY_EXISTS");
+        }
+
+        ResponseEntity<CategoryResponse> sameNameDifferentParent = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Café", null, "#3B82F6", "coffee", transporte.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(sameNameDifferentParent.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(sameNameDifferentParent.getBody()).isNotNull();
+        assertThat(sameNameDifferentParent.getBody().parentId()).isEqualTo(transporte.id());
+    }
+
+    @Test
+    void rejectsSubcategoryUnderForeignOrNonExistentParentAndIsolatesBetweenUsers() {
+        String tokenA = registerVerifyAndLogin("Usuario Uno", "uno@mail.com", "ClaveUno123");
+        String tokenB = registerVerifyAndLogin("Usuario Dos", "dos@mail.com", "ClaveDos123");
+
+        CategoryResponse[] rootsOfA = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(tokenA)),
+                CategoryResponse[].class).getBody();
+        Long parentOfA = rootsOfA[0].id();
+
+        ResponseEntity<CategoryResponse> subOfA = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Privada A", null, "#F97316", "coffee", parentOfA),
+                        bearerHeaders(tokenA)),
+                CategoryResponse.class);
+        assertThat(subOfA.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        ResponseEntity<ApiErrorResponse> foreignParentAttempt = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Intrusa", null, "#F97316", "coffee", parentOfA),
+                        bearerHeaders(tokenB)),
+                ApiErrorResponse.class);
+        assertThat(foreignParentAttempt.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(foreignParentAttempt.getBody()).isNotNull();
+        assertThat(foreignParentAttempt.getBody().code()).isEqualTo("NOT_FOUND");
+
+        ResponseEntity<ApiErrorResponse> missingParentAttempt = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Huérfana", null, "#F97316", "coffee", 999999L),
+                        bearerHeaders(tokenB)),
+                ApiErrorResponse.class);
+        assertThat(missingParentAttempt.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(missingParentAttempt.getBody()).isNotNull();
+        assertThat(missingParentAttempt.getBody().code()).isEqualTo("NOT_FOUND");
+
+        CategoryResponse[] listOfB = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(tokenB)),
+                CategoryResponse[].class).getBody();
+        assertThat(Arrays.stream(listOfB)
+                .flatMap(root -> root.children().stream())
+                .map(CategoryResponse::name))
+                .doesNotContain("Privada A");
+    }
+
     private String registerVerifyAndLogin(String name, String email, String password) {
         registerUser(name, email, password);
         String token = awaitSentTokenFor(email);

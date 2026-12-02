@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { CategoryIcon } from './CategoryIcon';
 import {
   CATEGORY_COLORS,
   CATEGORY_ICONS,
+  type CategoryItem,
   type CategoryType,
   type CreateCategoryPayload,
 } from './categoriesApi';
@@ -11,6 +13,7 @@ import { createCategorySchema, type CreateCategoryFormValues } from './categoryS
 
 interface CategoryFormProps {
   defaultType: CategoryType;
+  parentCategory?: Pick<CategoryItem, 'id' | 'name' | 'type' | 'color' | 'icon'> | null;
   onSubmitCategory: (payload: CreateCategoryPayload) => Promise<void>;
   onCancel: () => void;
   serverError: string | null;
@@ -24,13 +27,16 @@ const CATEGORY_TYPE_OPTIONS: ReadonlyArray<{ value: CategoryType; label: string 
 
 export function CategoryForm({
   defaultType,
+  parentCategory = null,
   onSubmitCategory,
   onCancel,
   serverError,
   isSubmitting,
 }: CategoryFormProps) {
-  const defaultColor = CATEGORY_COLORS[0]?.value ?? '#F97316';
-  const defaultIcon = CATEGORY_ICONS[8]?.value ?? 'coffee';
+  const isSubcategory = parentCategory !== null;
+  const fallbackColor = parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316';
+  const fallbackIcon = parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee';
+  const initialType = parentCategory?.type ?? defaultType;
 
   const {
     register,
@@ -43,11 +49,20 @@ export function CategoryForm({
     resolver: zodResolver(createCategorySchema),
     defaultValues: {
       name: '',
-      type: defaultType,
-      color: defaultColor,
-      icon: defaultIcon,
+      type: initialType,
+      color: fallbackColor,
+      icon: fallbackIcon,
     },
   });
+
+  useEffect(() => {
+    reset({
+      name: '',
+      type: parentCategory?.type ?? defaultType,
+      color: parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316',
+      icon: parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee',
+    });
+  }, [defaultType, parentCategory, reset]);
 
   const watchedName = watch('name');
   const selectedType = watch('type');
@@ -56,17 +71,26 @@ export function CategoryForm({
 
   const onValidSubmit = async (values: CreateCategoryFormValues) => {
     try {
-      await onSubmitCategory({
-        name: values.name.trim(),
-        type: values.type,
-        color: values.color,
-        icon: values.icon,
-      });
+      if (parentCategory) {
+        await onSubmitCategory({
+          name: values.name.trim(),
+          color: values.color,
+          icon: values.icon,
+          parentId: parentCategory.id,
+        });
+      } else {
+        await onSubmitCategory({
+          name: values.name.trim(),
+          type: values.type,
+          color: values.color,
+          icon: values.icon,
+        });
+      }
       reset({
         name: '',
-        type: values.type,
-        color: defaultColor,
-        icon: defaultIcon,
+        type: parentCategory?.type ?? values.type,
+        color: parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316',
+        icon: parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee',
       });
     } catch {
       // El estado de error de servidor se gestiona y muestra en serverError.
@@ -75,14 +99,18 @@ export function CategoryForm({
 
   return (
     <section
-      aria-label="Crear categoría"
+      aria-label={isSubcategory ? 'Crear subcategoría' : 'Crear categoría'}
       className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Nueva categoría</h2>
+          <h2 className="text-lg font-semibold text-slate-900">
+            {isSubcategory ? 'Nueva subcategoría' : 'Nueva categoría'}
+          </h2>
           <p className="text-sm text-slate-600">
-            Elige nombre, tipo, color e ícono para reconocerla al instante.
+            {isSubcategory
+              ? `Dentro de ${parentCategory.name} (${parentCategory.type === 'EXPENSE' ? 'Gasto' : 'Ingreso'}). Hereda el tipo de su categoría padre.`
+              : 'Elige nombre, tipo, color e ícono para reconocerla al instante.'}
           </p>
         </div>
         <button
@@ -108,6 +136,7 @@ export function CategoryForm({
           </p>
           <p className="text-xs text-slate-500">
             {selectedType === 'EXPENSE' ? 'Gasto' : 'Ingreso'}
+            {isSubcategory ? ` · Subcategoría de ${parentCategory.name}` : ''}
           </p>
         </div>
       </div>
@@ -129,13 +158,15 @@ export function CategoryForm({
       >
         <div className="space-y-1.5">
           <label htmlFor="category-name" className="block text-sm font-medium text-slate-800">
-            Nombre de la categoría
+            {isSubcategory ? 'Nombre de la subcategoría' : 'Nombre de la categoría'}
           </label>
           <input
             id="category-name"
             type="text"
             maxLength={40}
-            placeholder="Ej. Café, Gimnasio, Freelance"
+            placeholder={
+              isSubcategory ? 'Ej. Mercado, Restaurantes' : 'Ej. Café, Gimnasio, Freelance'
+            }
             className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
             aria-invalid={errors.name ? 'true' : 'false'}
             {...register('name')}
@@ -147,39 +178,41 @@ export function CategoryForm({
           ) : null}
         </div>
 
-        <fieldset className="space-y-2">
-          <legend className="block text-sm font-medium text-slate-800">Tipo de categoría</legend>
-          <div className="grid grid-cols-2 gap-3">
-            {CATEGORY_TYPE_OPTIONS.map((option) => {
-              const isSelected = selectedType === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() =>
-                    setValue('type', option.value, {
-                      shouldValidate: true,
-                      shouldDirty: true,
-                    })
-                  }
-                  className={`min-h-11 rounded-xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
-                    isSelected
-                      ? 'border-teal-700 bg-teal-50 text-teal-900 shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-          {errors.type ? (
-            <p role="alert" className="text-sm text-red-700">
-              {errors.type.message}
-            </p>
-          ) : null}
-        </fieldset>
+        {!isSubcategory ? (
+          <fieldset className="space-y-2">
+            <legend className="block text-sm font-medium text-slate-800">Tipo de categoría</legend>
+            <div className="grid grid-cols-2 gap-3">
+              {CATEGORY_TYPE_OPTIONS.map((option) => {
+                const isSelected = selectedType === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() =>
+                      setValue('type', option.value, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
+                    }
+                    className={`min-h-11 rounded-xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                      isSelected
+                        ? 'border-teal-700 bg-teal-50 text-teal-900 shadow-xs'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.type ? (
+              <p role="alert" className="text-sm text-red-700">
+                {errors.type.message}
+              </p>
+            ) : null}
+          </fieldset>
+        ) : null}
 
         <fieldset className="space-y-2">
           <legend className="block text-sm font-medium text-slate-800">Color</legend>
@@ -200,7 +233,9 @@ export function CategoryForm({
                     })
                   }
                   className={`flex h-11 w-full items-center justify-center rounded-xl text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
-                    isSelected ? 'ring-2 ring-slate-900 ring-offset-2' : 'opacity-90 hover:opacity-100'
+                    isSelected
+                      ? 'ring-2 ring-slate-900 ring-offset-2'
+                      : 'opacity-90 hover:opacity-100'
                   }`}
                 >
                   {isSelected ? (
@@ -268,7 +303,11 @@ export function CategoryForm({
           disabled={isSubmitting}
           className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
         >
-          {isSubmitting ? 'Guardando…' : 'Guardar categoría'}
+          {isSubmitting
+            ? 'Guardando…'
+            : isSubcategory
+              ? 'Guardar subcategoría'
+              : 'Guardar categoría'}
         </button>
       </form>
     </section>

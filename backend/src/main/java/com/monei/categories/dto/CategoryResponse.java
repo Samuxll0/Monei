@@ -2,9 +2,10 @@ package com.monei.categories.dto;
 
 import com.monei.categories.Category;
 import com.monei.categories.CategoryType;
+import java.util.List;
 
 /**
- * Representación pública de una categoría del usuario autenticado.
+ * Representación pública de una categoría del usuario autenticado y sus subcategorías.
  */
 public record CategoryResponse(
         Long id,
@@ -13,9 +14,14 @@ public record CategoryResponse(
         String color,
         String icon,
         Long parentId,
-        boolean isDefault) {
+        boolean isDefault,
+        List<CategoryResponse> children) {
 
     public static CategoryResponse from(Category category) {
+        return from(category, List.of());
+    }
+
+    public static CategoryResponse from(Category category, List<CategoryResponse> children) {
         return new CategoryResponse(
                 category.getId(),
                 category.getName(),
@@ -23,6 +29,7 @@ public record CategoryResponse(
                 category.getColor(),
                 category.getIcon(),
                 category.getParentId(),
-                category.isDefault());
+                category.isDefault(),
+                children == null ? List.of() : List.copyOf(children));
     }
 }
