@@ -9,6 +9,7 @@ import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { AccountsPage } from './features/accounts/AccountsPage';
+import { CategoriesPage } from './features/categories/CategoriesPage';
 import { HealthStatusPage } from './features/health/HealthStatusPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 
@@ -23,6 +24,7 @@ export function App() {
             <Route element={<RutaProtegida />}>
               <Route path="/" element={<HealthStatusPage />} />
               <Route path="/cuentas" element={<AccountsPage />} />
+              <Route path="/categorias" element={<CategoriesPage />} />
               <Route path="/perfil" element={<ProfilePage />} />
             </Route>
             <Route path="/login" element={<LoginPage />} />

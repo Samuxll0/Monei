@@ -7,6 +7,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -37,6 +38,15 @@ public class GlobalExceptionHandler {
                         "VALIDATION_ERROR",
                         "Revisa los datos enviados. Hay un campo con valor o formato inválido.",
                         List.of()));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ApiErrorResponse(
+                        "VALIDATION_ERROR",
+                        "Revisa los datos enviados. Hay un parámetro con valor inválido.",
+                        List.of(ex.getName() + ": Valor inválido.")));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

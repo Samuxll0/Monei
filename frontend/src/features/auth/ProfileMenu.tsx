@@ -88,6 +88,14 @@ export function ProfileMenu() {
               Mis cuentas
             </Link>
             <Link
+              to="/categorias"
+              role="menuitem"
+              onClick={() => setIsOpen(false)}
+              className="flex min-h-11 w-full items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Categorías
+            </Link>
+            <Link
               to="/perfil"
               role="menuitem"
               onClick={() => setIsOpen(false)}
