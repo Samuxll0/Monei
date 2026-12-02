@@ -1235,6 +1235,64 @@
             "description": "Elimina una categoría (y sus subcategorías) reasignando sus movimientos hacia reassignTo (omite reassignTo si no tiene movimientos)."
           },
           "response": []
+        },
+        {
+          "name": "HU-4.5 - GET /api/v1/tags",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve arreglo de etiquetas del usuario', function () {",
+                  "  pm.expect(body).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tags?q=viaje",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tags"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "viaje"
+                }
+              ]
+            },
+            "description": "Lista y autocompleta las etiquetas privadas del usuario autenticado filtrando por q (sin distinguir mayúsculas ni tildes)."
+          },
+          "response": []
         }
       ]
     }
