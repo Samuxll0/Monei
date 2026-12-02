@@ -1,0 +1,104 @@
+package com.monei.accounts;
+
+import com.monei.accounts.dto.AccountResponse;
+import com.monei.accounts.dto.CreateAccountRequest;
+import com.monei.common.Currency;
+import com.monei.common.error.ApiException;
+import com.monei.users.UserRepository;
+import com.monei.users.UserStatus;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Casos de uso de creación y gestión de cuentas financieras.
+ */
+@Service
+public class AccountService {
+
+    private static final int MAX_NAME_LENGTH = 50;
+    private static final BigDecimal MAX_INITIAL_BALANCE = new BigDecimal("99999999999999999.99");
+
+    private final AccountRepository accountRepository;
+    private final UserRepository userRepository;
+
+    public AccountService(AccountRepository accountRepository, UserRepository userRepository) {
+        this.accountRepository = accountRepository;
+        this.userRepository = userRepository;
+    }
+
+    @Transactional
+    public AccountResponse createAccount(Long userId, CreateAccountRequest request) {
+        verifyActiveUser(userId);
+
+        String normalizedName = normalizeAndValidateName(request.name());
+        AccountType type = request.type();
+        if (type == null) {
+            throw validationError("type: El tipo de cuenta es obligatorio.");
+        }
+
+        BigDecimal initialBalance = validateAndNormalizeInitialBalance(request.initialBalance(), type);
+        Currency currency = request.currency() != null ? request.currency() : Currency.COP;
+
+        if (accountRepository.existsByUserIdAndArchivedFalseAndNameIgnoreCase(userId, normalizedName)) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "ACCOUNT_NAME_ALREADY_EXISTS",
+                    "Ya tienes una cuenta activa con ese nombre. Elige otro nombre.");
+        }
+
+        boolean isDefault = !accountRepository.existsByUserIdAndArchivedFalse(userId);
+        Account account = new Account(userId, normalizedName, type, currency, initialBalance, isDefault);
+        Account saved = accountRepository.save(account);
+        return AccountResponse.from(saved);
+    }
+
+    private void verifyActiveUser(Long userId) {
+        userRepository.findById(userId)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .orElseThrow(ApiException::unauthorized);
+    }
+
+    private String normalizeAndValidateName(String rawName) {
+        if (rawName == null) {
+            throw validationError("name: Ingresa un nombre para la cuenta.");
+        }
+        String trimmed = rawName.trim();
+        if (trimmed.isEmpty()) {
+            throw validationError("name: Ingresa un nombre para la cuenta.");
+        }
+        if (trimmed.length() > MAX_NAME_LENGTH) {
+            throw validationError("name: El nombre no puede superar los 50 caracteres.");
+        }
+        return trimmed;
+    }
+
+    private BigDecimal validateAndNormalizeInitialBalance(BigDecimal rawBalance, AccountType type) {
+        if (rawBalance == null) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+        }
+        if (rawBalance.scale() < 0 || rawBalance.scale() > 2) {
+            throw validationError(
+                    "initialBalance: El saldo inicial debe tener máximo dos decimales y no usar notación científica.");
+        }
+        if (rawBalance.abs().compareTo(MAX_INITIAL_BALANCE) > 0) {
+            throw validationError("initialBalance: El saldo inicial supera el límite permitido.");
+        }
+        if (rawBalance.compareTo(BigDecimal.ZERO) < 0 && type != AccountType.CARD) {
+            throw validationError(
+                    "initialBalance: Solo las cuentas de tipo tarjeta permiten saldo inicial negativo.");
+        }
+        return rawBalance.setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    private ApiException validationError(String detail) {
+        return new ApiException(
+                HttpStatus.BAD_REQUEST,
+                "VALIDATION_ERROR",
+                "Revisa los datos enviados.",
+                List.of(detail));
+    }
+}

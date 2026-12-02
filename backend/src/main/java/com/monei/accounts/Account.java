@@ -17,7 +17,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * Entidad mínima de cuenta creada en V1.
+ * Entidad de cuenta financiera del usuario.
  */
 @Entity
 @Table(name = "accounts")
@@ -35,12 +35,22 @@ public class Account {
     private String name;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, length = 20)
+    private AccountType type = AccountType.CASH;
+
+    @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", nullable = false, length = 3, columnDefinition = "CHAR(3)")
     private Currency currency = Currency.COP;
 
     @Column(name = "initial_balance", nullable = false, precision = 19, scale = 2)
     private BigDecimal initialBalance = BigDecimal.ZERO;
+
+    @Column(name = "archived", nullable = false)
+    private boolean archived = false;
+
+    @Column(name = "is_default", nullable = false)
+    private boolean isDefault = false;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -52,10 +62,23 @@ public class Account {
     }
 
     public Account(Long userId, String name, Currency currency, BigDecimal initialBalance) {
+        this(userId, name, AccountType.CASH, currency, initialBalance, false);
+    }
+
+    public Account(
+            Long userId,
+            String name,
+            AccountType type,
+            Currency currency,
+            BigDecimal initialBalance,
+            boolean isDefault) {
         this.userId = userId;
         this.name = name;
+        this.type = type;
         this.currency = currency;
         this.initialBalance = initialBalance;
+        this.archived = false;
+        this.isDefault = isDefault;
     }
 
     public void rename(String name) {
@@ -86,12 +109,24 @@ public class Account {
         return name;
     }
 
+    public AccountType getType() {
+        return type;
+    }
+
     public Currency getCurrency() {
         return currency;
     }
 
     public BigDecimal getInitialBalance() {
         return initialBalance;
+    }
+
+    public boolean isArchived() {
+        return archived;
+    }
+
+    public boolean isDefault() {
+        return isDefault;
     }
 
     public Instant getCreatedAt() {

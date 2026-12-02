@@ -614,6 +614,78 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Epica 03 - Gestión de cuentas",
+      "item": [
+        {
+          "name": "HU-3.1 - POST /api/v1/accounts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve la cuenta creada con saldo inicial y campos esperados', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'name', 'type', 'currency', 'initialBalance', 'archived', 'isDefault', 'createdAt', 'updatedAt');",
+                  "  pm.expect(body.currency).to.eql('COP');",
+                  "  pm.expect(body.archived).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Efectivo\",\n  \"type\": \"CASH\",\n  \"initialBalance\": 50000.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ]
+            },
+            "description": "Crea una cuenta financiera (CASH, BANK, DIGITAL_WALLET o CARD) para el usuario autenticado."
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

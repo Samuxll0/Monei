@@ -3,6 +3,7 @@ package com.monei.common.error;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -27,6 +28,15 @@ public class GlobalExceptionHandler {
                 .toList();
         return ResponseEntity.badRequest()
                 .body(new ApiErrorResponse("VALIDATION_ERROR", "Revisa los datos enviados.", details));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleNotReadable(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ApiErrorResponse(
+                        "VALIDATION_ERROR",
+                        "Revisa los datos enviados. Hay un campo con valor o formato inválido.",
+                        List.of()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

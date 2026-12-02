@@ -8,6 +8,7 @@ import { RegisterPage } from './features/auth/RegisterPage';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
+import { AccountsPage } from './features/accounts/AccountsPage';
 import { HealthStatusPage } from './features/health/HealthStatusPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 
@@ -21,6 +22,7 @@ export function App() {
           <Routes>
             <Route element={<RutaProtegida />}>
               <Route path="/" element={<HealthStatusPage />} />
+              <Route path="/cuentas" element={<AccountsPage />} />
               <Route path="/perfil" element={<ProfilePage />} />
             </Route>
             <Route path="/login" element={<LoginPage />} />

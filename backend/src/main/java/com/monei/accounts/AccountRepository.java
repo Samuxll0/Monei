@@ -13,4 +13,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByIdAndUserId(Long id, Long userId);
 
     List<Account> findAllByUserId(Long userId);
+
+    boolean existsByUserIdAndArchivedFalseAndNameIgnoreCase(Long userId, String name);
+
+    boolean existsByUserIdAndArchivedFalse(Long userId);
 }

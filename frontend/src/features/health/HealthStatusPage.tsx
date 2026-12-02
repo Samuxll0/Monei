@@ -106,8 +106,16 @@ export function HealthStatusPage() {
 
         <footer className="space-y-2 text-center text-xs text-slate-500">
           {auth?.user ? (
-            <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm text-teal-900">
-              Sesión activa: <strong className="font-semibold">{auth.user.name}</strong> ({auth.user.email})
+            <div className="space-y-2">
+              <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm text-teal-900">
+                Sesión activa: <strong className="font-semibold">{auth.user.name}</strong> ({auth.user.email})
+              </div>
+              <Link
+                to="/cuentas"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              >
+                Mis cuentas
+              </Link>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-center gap-2">
