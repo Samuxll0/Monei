@@ -14,6 +14,7 @@ import com.monei.auth.dto.RegisterRequest;
 import com.monei.auth.dto.RegisterResponse;
 import com.monei.auth.dto.VerifyEmailRequest;
 import com.monei.categories.dto.CategoryResponse;
+import com.monei.categories.dto.CreateCategoryRequest;
 import com.monei.common.error.ApiErrorResponse;
 import com.monei.common.mail.EmailMessage;
 import com.monei.common.mail.EmailSender;
@@ -237,6 +238,198 @@ class CategoryIT extends AbstractTwoUserIntegrationTest {
         assertThat(unauthenticated.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(unauthenticated.getBody()).isNotNull();
         assertThat(unauthenticated.getBody().code()).isEqualTo("UNAUTHORIZED");
+    }
+
+    @Test
+    void createsCustomExpenseAndIncomeCategoriesAndListsThem() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        ResponseEntity<CategoryResponse> expenseCreated = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("  Café  ", CategoryType.EXPENSE, "#d97706", "coffee"),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(expenseCreated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(expenseCreated.getBody()).isNotNull();
+        assertThat(expenseCreated.getBody().name()).isEqualTo("Café");
+        assertThat(expenseCreated.getBody().type()).isEqualTo(CategoryType.EXPENSE);
+        assertThat(expenseCreated.getBody().color()).isEqualTo("#D97706");
+        assertThat(expenseCreated.getBody().icon()).isEqualTo("coffee");
+        assertThat(expenseCreated.getBody().parentId()).isNull();
+        assertThat(expenseCreated.getBody().isDefault()).isFalse();
+
+        ResponseEntity<CategoryResponse> incomeCreated = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Freelance", CategoryType.INCOME, "#16A34A", "briefcase"),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(incomeCreated.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(incomeCreated.getBody()).isNotNull();
+        assertThat(incomeCreated.getBody().name()).isEqualTo("Freelance");
+        assertThat(incomeCreated.getBody().type()).isEqualTo(CategoryType.INCOME);
+        assertThat(incomeCreated.getBody().isDefault()).isFalse();
+
+        ResponseEntity<CategoryResponse[]> expenseList = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class);
+        assertThat(expenseList.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(Arrays.asList(expenseList.getBody()))
+                .extracting(CategoryResponse::name)
+                .contains("Café");
+
+        ResponseEntity<CategoryResponse[]> incomeList = restTemplate.exchange(
+                "/api/v1/categories?type=INCOME",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class);
+        assertThat(incomeList.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(Arrays.asList(incomeList.getBody()))
+                .extracting(CategoryResponse::name)
+                .contains("Freelance");
+    }
+
+    @Test
+    void rejectsDuplicateNameCaseAndAccentInsensitiveWithinSameTypeButAllowsDifferentType() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        ResponseEntity<CategoryResponse> first = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Café", CategoryType.EXPENSE, "#D97706", "coffee"),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        for (String duplicateCandidate : List.of("Café", "cafe", "CAFÉ")) {
+            ResponseEntity<ApiErrorResponse> conflict = restTemplate.exchange(
+                    "/api/v1/categories",
+                    HttpMethod.POST,
+                    new HttpEntity<>(
+                            new CreateCategoryRequest(duplicateCandidate, CategoryType.EXPENSE, "#F97316", "coffee"),
+                            bearerHeaders(accessToken)),
+                    ApiErrorResponse.class);
+            assertThat(conflict.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(conflict.getBody()).isNotNull();
+            assertThat(conflict.getBody().code()).isEqualTo("CATEGORY_NAME_ALREADY_EXISTS");
+        }
+
+        ResponseEntity<ApiErrorResponse> duplicateSeeded = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("comida", CategoryType.EXPENSE, "#F97316", "utensils"),
+                        bearerHeaders(accessToken)),
+                ApiErrorResponse.class);
+        assertThat(duplicateSeeded.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(duplicateSeeded.getBody()).isNotNull();
+        assertThat(duplicateSeeded.getBody().code()).isEqualTo("CATEGORY_NAME_ALREADY_EXISTS");
+
+        ResponseEntity<CategoryResponse> giftsExpense = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Regalos", CategoryType.EXPENSE, "#EC4899", "gift"),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(giftsExpense.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        ResponseEntity<CategoryResponse> giftsIncome = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Regalos", CategoryType.INCOME, "#10B981", "gift"),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class);
+        assertThat(giftsIncome.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(giftsIncome.getBody()).isNotNull();
+        assertThat(giftsIncome.getBody().id()).isNotEqualTo(giftsExpense.getBody().id());
+    }
+
+    @Test
+    void rejectsInvalidNameTypeColorOrIconOnCreate() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        List<CreateCategoryRequest> invalidRequests = List.of(
+                new CreateCategoryRequest("   ", CategoryType.EXPENSE, "#F97316", "coffee"),
+                new CreateCategoryRequest("A".repeat(41), CategoryType.EXPENSE, "#F97316", "coffee"),
+                new CreateCategoryRequest("Válido", null, "#F97316", "coffee"),
+                new CreateCategoryRequest("Válido", CategoryType.EXPENSE, "azul", "coffee"),
+                new CreateCategoryRequest("Válido", CategoryType.EXPENSE, "#000000", "coffee"),
+                new CreateCategoryRequest("Válido", CategoryType.EXPENSE, "#F97316", "custom-svg"));
+
+        for (CreateCategoryRequest invalid : invalidRequests) {
+            ResponseEntity<ApiErrorResponse> response = restTemplate.exchange(
+                    "/api/v1/categories",
+                    HttpMethod.POST,
+                    new HttpEntity<>(invalid, bearerHeaders(accessToken)),
+                    ApiErrorResponse.class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody()).isNotNull();
+            assertThat(response.getBody().code()).isEqualTo("VALIDATION_ERROR");
+        }
+    }
+
+    @Test
+    void allowsSecondUserToReuseCategoryNameAndRequiresAuthenticationOnCreate() {
+        String tokenA = registerVerifyAndLogin("Usuario Uno", "uno@mail.com", "ClaveUno123");
+        String tokenB = registerVerifyAndLogin("Usuario Dos", "dos@mail.com", "ClaveDos123");
+
+        ResponseEntity<CategoryResponse> createdByA = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Gimnasio", CategoryType.EXPENSE, "#EF4444", "dumbbell"),
+                        bearerHeaders(tokenA)),
+                CategoryResponse.class);
+        assertThat(createdByA.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        ResponseEntity<CategoryResponse> createdByB = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Gimnasio", CategoryType.EXPENSE, "#3B82F6", "dumbbell"),
+                        bearerHeaders(tokenB)),
+                CategoryResponse.class);
+        assertThat(createdByB.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(createdByB.getBody()).isNotNull();
+        assertThat(createdByB.getBody().id()).isNotEqualTo(createdByA.getBody().id());
+
+        ResponseEntity<CategoryResponse[]> listOfB = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(tokenB)),
+                CategoryResponse[].class);
+        assertThat(listOfB.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(Arrays.asList(listOfB.getBody()))
+                .filteredOn(cat -> "Gimnasio".equals(cat.name()))
+                .hasSize(1)
+                .allSatisfy(cat -> assertThat(cat.id()).isEqualTo(createdByB.getBody().id()));
+
+        ResponseEntity<ApiErrorResponse> unauthenticatedCreate = restTemplate.postForEntity(
+                "/api/v1/categories",
+                new CreateCategoryRequest("Sin sesión", CategoryType.EXPENSE, "#F97316", "coffee"),
+                ApiErrorResponse.class);
+        assertThat(unauthenticatedCreate.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(unauthenticatedCreate.getBody()).isNotNull();
+        assertThat(unauthenticatedCreate.getBody().code()).isEqualTo("UNAUTHORIZED");
+    }
+
+    private String registerVerifyAndLogin(String name, String email, String password) {
+        registerUser(name, email, password);
+        String token = awaitSentTokenFor(email);
+        ResponseEntity<MessageResponse> verified = restTemplate.postForEntity(
+                "/api/v1/auth/verify-email",
+                new VerifyEmailRequest(token),
+                MessageResponse.class);
+        assertThat(verified.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return loginAndGetAccessToken(email, password);
     }
 
     private RegisterResponse registerUser(String name, String email, String password) {

@@ -1,12 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ApiRequestError } from '../../shared/api/httpClient';
 import { ProfileMenu } from '../auth/ProfileMenu';
+import { CategoryForm } from './CategoryForm';
 import { CategoryIcon } from './CategoryIcon';
 import {
   CATEGORIES_QUERY_KEY,
+  createCategory,
   listCategories,
   type CategoryType,
+  type CreateCategoryPayload,
 } from './categoriesApi';
 
 const CATEGORY_TABS: ReadonlyArray<{ type: CategoryType; label: string }> = [
@@ -15,11 +19,31 @@ const CATEGORY_TABS: ReadonlyArray<{ type: CategoryType; label: string }> = [
 ];
 
 export function CategoriesPage() {
+  const queryClient = useQueryClient();
   const [activeType, setActiveType] = useState<CategoryType>('EXPENSE');
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const categoriesQuery = useQuery({
     queryKey: [...CATEGORIES_QUERY_KEY, activeType],
     queryFn: () => listCategories(activeType),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (payload: CreateCategoryPayload) => createCategory(payload),
+    onSuccess: async (created) => {
+      setCreateError(null);
+      setShowCreateForm(false);
+      setActiveType(created.type);
+      await queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError) {
+        setCreateError(error.message);
+      } else {
+        setCreateError('No pudimos guardar la categoría. Revisa tu conexión e intenta de nuevo.');
+      }
+    },
   });
 
   const categories = categoriesQuery.data ?? [];
@@ -37,11 +61,39 @@ export function CategoriesPage() {
             </Link>
             <h1 className="text-2xl font-bold text-slate-900">Categorías</h1>
             <p className="text-sm text-slate-600">
-              Tus categorías iniciales listas para organizar gastos e ingresos.
+              Organiza tus gastos e ingresos con categorías predeterminadas y propias.
             </p>
           </div>
           <ProfileMenu />
         </header>
+
+        <div className="mb-4 flex items-center justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setCreateError(null);
+              setShowCreateForm((current) => !current);
+            }}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            {showCreateForm ? 'Cerrar formulario' : '+ Nueva categoría'}
+          </button>
+        </div>
+
+        {showCreateForm ? (
+          <CategoryForm
+            defaultType={activeType}
+            onSubmitCategory={async (payload) => {
+              await createMutation.mutateAsync(payload);
+            }}
+            onCancel={() => {
+              setCreateError(null);
+              setShowCreateForm(false);
+            }}
+            serverError={createError}
+            isSubmitting={createMutation.isPending}
+          />
+        ) : null}
 
         <div
           role="tablist"

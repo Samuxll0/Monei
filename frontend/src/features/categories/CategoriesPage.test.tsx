@@ -196,8 +196,8 @@ describe('Categorías predeterminadas (HU-4.1)', () => {
     expect(colorBadge).toHaveStyle({ backgroundColor: 'rgb(249, 115, 22)' });
     expect(colorBadge.querySelector('svg')).not.toBeNull();
 
-    // Fuera de alcance: sin acciones de crear, editar o eliminar
-    expect(screen.queryByRole('button', { name: /Nueva categoría/i })).not.toBeInTheDocument();
+    // Fuera de alcance en HU-4.2: sin acciones de editar o eliminar
+    expect(screen.getByRole('button', { name: /Nueva categoría/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Editar/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Eliminar/i })).not.toBeInTheDocument();
 
@@ -207,5 +207,143 @@ describe('Categorías predeterminadas (HU-4.1)', () => {
     expect(within(panel).getByText('Otros ingresos')).toBeInTheDocument();
     expect(within(panel).getByText('Protegida')).toBeInTheDocument();
     expect(within(panel).queryByText('Comida')).not.toBeInTheDocument();
+  });
+});
+
+describe('Crear categoría personalizada (HU-4.2)', () => {
+  beforeEach(() => {
+    clearAuthSessionState();
+    clearAuthApiCache();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    clearAuthSessionState();
+    clearAuthApiCache();
+    vi.restoreAllMocks();
+  });
+
+  it('crea una categoría personalizada eligiendo tipo, paleta de 12 colores e ícono y la muestra en la lista', async () => {
+    const user = userEvent.setup();
+    let incomeCategories = [...INCOME_FIXTURES];
+    let createdPayload: unknown = null;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/categories?type=EXPENSE') {
+        return new Response(JSON.stringify(EXPENSE_FIXTURES), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=INCOME') {
+        return new Response(JSON.stringify(incomeCategories), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories' && init?.method === 'POST') {
+        expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+        createdPayload = JSON.parse(String(init.body));
+        const created: CategoryItem = {
+          id: 99,
+          name: 'Freelance',
+          type: 'INCOME',
+          color: '#16A34A',
+          icon: 'briefcase',
+          parentId: null,
+          isDefault: false,
+        };
+        incomeCategories = [...incomeCategories, created];
+        return new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    renderCategoriesPage();
+    expect(await screen.findByText('Comida')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Nueva categoría/i }));
+
+    const formSection = screen.getByRole('region', { name: 'Crear categoría' });
+    const colorButtons = within(formSection).getAllByRole('button', { name: /^Color /i });
+    const iconButtons = within(formSection).getAllByRole('button', { name: /^Ícono /i });
+    expect(colorButtons).toHaveLength(12);
+    expect(iconButtons).toHaveLength(16);
+
+    await user.type(within(formSection).getByLabelText('Nombre de la categoría'), '  Freelance  ');
+    await user.click(within(formSection).getByRole('button', { name: 'Ingreso' }));
+    await user.click(within(formSection).getByRole('button', { name: 'Color Verde' }));
+    await user.click(within(formSection).getByRole('button', { name: 'Ícono Trabajo' }));
+    await user.click(within(formSection).getByRole('button', { name: 'Guardar categoría' }));
+
+    await waitFor(() => {
+      expect(createdPayload).toEqual({
+        name: 'Freelance',
+        type: 'INCOME',
+        color: '#16A34A',
+        icon: 'briefcase',
+      });
+    });
+
+    expect(screen.queryByRole('region', { name: 'Crear categoría' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Ingresos' })).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel');
+    expect(await within(panel).findByText('Freelance')).toBeInTheDocument();
+  });
+
+  it('valida el nombre obligatorio en cliente y muestra error de conflicto 409 del servidor', async () => {
+    const user = userEvent.setup();
+    let postAttempts = 0;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/categories?type=EXPENSE') {
+        return new Response(JSON.stringify(EXPENSE_FIXTURES), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories' && init?.method === 'POST') {
+        postAttempts += 1;
+        return new Response(
+          JSON.stringify({
+            code: 'CATEGORY_NAME_ALREADY_EXISTS',
+            message: 'Ya tienes una categoría con ese nombre en este tipo. Elige otro nombre.',
+            details: [],
+          }),
+          {
+            status: 409,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    renderCategoriesPage();
+    expect(await screen.findByText('Comida')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Nueva categoría/i }));
+    const formSection = screen.getByRole('region', { name: 'Crear categoría' });
+
+    await user.click(within(formSection).getByRole('button', { name: 'Guardar categoría' }));
+    expect(
+      await within(formSection).findByText('Escribe un nombre para la categoría.'),
+    ).toBeInTheDocument();
+    expect(postAttempts).toBe(0);
+
+    await user.type(within(formSection).getByLabelText('Nombre de la categoría'), 'comida');
+    await user.click(within(formSection).getByRole('button', { name: 'Guardar categoría' }));
+
+    expect(
+      await within(formSection).findByText(
+        'Ya tienes una categoría con ese nombre en este tipo. Elige otro nombre.',
+      ),
+    ).toBeInTheDocument();
+    expect(postAttempts).toBe(1);
+    expect(screen.getByRole('region', { name: 'Crear categoría' })).toBeInTheDocument();
   });
 });

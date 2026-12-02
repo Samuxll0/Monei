@@ -980,6 +980,72 @@
             "description": "Lista las categorías del usuario autenticado filtradas por tipo (EXPENSE o INCOME)."
           },
           "response": []
+        },
+        {
+          "name": "HU-4.2 - POST /api/v1/categories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve categoría personalizada creada', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'name', 'type', 'color', 'icon', 'parentId', 'isDefault');",
+                  "  pm.expect(body.isDefault).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Café\",\n  \"type\": \"EXPENSE\",\n  \"color\": \"#D97706\",\n  \"icon\": \"coffee\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories"
+              ]
+            },
+            "description": "Crea una categoría personalizada validando nombre único por tipo (sin mayúsculas ni tildes), color de paleta e ícono permitido."
+          },
+          "response": []
         }
       ]
     }
