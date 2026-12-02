@@ -5,6 +5,7 @@ import com.monei.accounts.dto.AccountSummaryResponse;
 import com.monei.accounts.dto.AccountWithBalanceResponse;
 import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.accounts.dto.CreateAccountRequest;
+import com.monei.accounts.dto.DeleteAccountResponse;
 import com.monei.accounts.dto.UpdateAccountRequest;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
@@ -14,6 +15,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,14 +32,17 @@ public class AccountService {
 
     private final AccountRepository accountRepository;
     private final AccountBalanceService accountBalanceService;
+    private final AccountTransactionPresenceProvider transactionPresenceProvider;
     private final UserRepository userRepository;
 
     public AccountService(
             AccountRepository accountRepository,
             AccountBalanceService accountBalanceService,
+            AccountTransactionPresenceProvider transactionPresenceProvider,
             UserRepository userRepository) {
         this.accountRepository = accountRepository;
         this.accountBalanceService = accountBalanceService;
+        this.transactionPresenceProvider = transactionPresenceProvider;
         this.userRepository = userRepository;
     }
 
@@ -50,11 +56,14 @@ public class AccountService {
 
         Map<Long, BigDecimal> balancesByAccountId =
                 accountBalanceService.calculateBalancesByAccountId(userId, accounts);
+        Set<Long> accountIdsWithTransactions =
+                transactionPresenceProvider.findAccountIdsWithTransactions(userId);
 
         List<AccountWithBalanceResponse> accountResponses = accounts.stream()
                 .map(account -> AccountWithBalanceResponse.from(
                         account,
-                        balancesByAccountId.get(account.getId())))
+                        balancesByAccountId.get(account.getId()),
+                        accountIdsWithTransactions.contains(account.getId())))
                 .toList();
 
         AccountSummaryResponse summary = accountBalanceService.calculateSummary(
@@ -121,10 +130,80 @@ public class AccountService {
         }
 
         Account saved = accountRepository.saveAndFlush(account);
+        return toWithBalanceResponse(userId, saved);
+    }
+
+    @Transactional
+    public Optional<DeleteAccountResponse> deleteOrArchiveAccount(Long userId, Long accountId) {
+        verifyActiveUser(userId);
+
+        Account account = accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> ApiException.notFound("Cuenta no encontrada."));
+
+        if (account.isArchived()) {
+            return Optional.of(new DeleteAccountResponse(true));
+        }
+
+        boolean wasDefault = account.isDefault();
+        if (transactionPresenceProvider.hasTransactions(userId, account.getId())) {
+            account.archive();
+            accountRepository.saveAndFlush(account);
+            if (wasDefault) {
+                reassignDefaultToOldestActive(userId);
+            }
+            return Optional.of(new DeleteAccountResponse(true));
+        }
+
+        accountRepository.delete(account);
+        accountRepository.flush();
+        if (wasDefault) {
+            reassignDefaultToOldestActive(userId);
+        }
+        return Optional.empty();
+    }
+
+    @Transactional
+    public AccountWithBalanceResponse unarchiveAccount(Long userId, Long accountId) {
+        verifyActiveUser(userId);
+
+        Account account = accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> ApiException.notFound("Cuenta no encontrada."));
+
+        if (!account.isArchived()) {
+            return toWithBalanceResponse(userId, account);
+        }
+
+        if (accountRepository.existsByUserIdAndArchivedFalseAndNameIgnoreCaseAndIdNot(
+                userId,
+                account.getName(),
+                account.getId())) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "ACCOUNT_NAME_ALREADY_EXISTS",
+                    "Ya tienes una cuenta activa con ese nombre. Renombra la otra cuenta antes de restaurar esta.");
+        }
+
+        boolean shouldBecomeDefault = !accountRepository.existsByUserIdAndArchivedFalse(userId);
+        account.unarchive(shouldBecomeDefault);
+        Account saved = accountRepository.saveAndFlush(account);
+        return toWithBalanceResponse(userId, saved);
+    }
+
+    private void reassignDefaultToOldestActive(Long userId) {
+        List<Account> remainingActive = accountRepository.findActiveByUserIdOrderByOldest(userId);
+        if (!remainingActive.isEmpty()) {
+            Account oldest = remainingActive.getFirst();
+            oldest.markDefault(true);
+            accountRepository.saveAndFlush(oldest);
+        }
+    }
+
+    private AccountWithBalanceResponse toWithBalanceResponse(Long userId, Account account) {
         BigDecimal balance = accountBalanceService
-                .calculateBalancesByAccountId(userId, List.of(saved))
-                .get(saved.getId());
-        return AccountWithBalanceResponse.from(saved, balance);
+                .calculateBalancesByAccountId(userId, List.of(account))
+                .get(account.getId());
+        boolean hasTransactions = transactionPresenceProvider.hasTransactions(userId, account.getId());
+        return AccountWithBalanceResponse.from(account, balance, hasTransactions);
     }
 
     private void verifyActiveUser(Long userId) {

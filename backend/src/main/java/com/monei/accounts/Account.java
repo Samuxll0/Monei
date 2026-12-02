@@ -89,6 +89,20 @@ public class Account {
         this.type = type;
     }
 
+    public void archive() {
+        this.archived = true;
+        this.isDefault = false;
+    }
+
+    public void unarchive(boolean isDefault) {
+        this.archived = false;
+        this.isDefault = isDefault;
+    }
+
+    public void markDefault(boolean isDefault) {
+        this.isDefault = isDefault;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

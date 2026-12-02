@@ -143,6 +143,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
               balance: 100000,
               archived: false,
               isDefault: true,
+              hasTransactions: false,
               createdAt: '2026-12-02T00:00:00Z',
               updatedAt: '2026-12-02T00:00:00Z',
             },
@@ -155,6 +156,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
               balance: -25000,
               archived: false,
               isDefault: false,
+              hasTransactions: false,
               createdAt: '2026-12-02T00:01:00Z',
               updatedAt: '2026-12-02T00:01:00Z',
             },
@@ -253,6 +255,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
           balance: Number(body.initialBalance),
           archived: false,
           isDefault: accountsStore.length === 0,
+          hasTransactions: false,
           createdAt: '2026-12-02T00:00:00Z',
           updatedAt: '2026-12-02T00:00:00Z',
         };
@@ -365,6 +368,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
           balance: Number(body.initialBalance),
           archived: false,
           isDefault: accountsStore.length === 0,
+          hasTransactions: false,
           createdAt: '2026-12-02T00:00:00Z',
           updatedAt: '2026-12-02T00:00:00Z',
         };
@@ -491,6 +495,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
       balance: 100000,
       archived: false,
       isDefault: true,
+      hasTransactions: false,
       createdAt: '2026-12-02T00:00:00Z',
       updatedAt: '2026-12-02T00:00:00Z',
     };
@@ -580,6 +585,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
                 balance: 10000,
                 archived: false,
                 isDefault: true,
+                hasTransactions: false,
                 createdAt: '2026-12-02T00:00:00Z',
                 updatedAt: '2026-12-02T00:00:00Z',
               },
@@ -592,6 +598,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
                 balance: 20000,
                 archived: false,
                 isDefault: false,
+                hasTransactions: false,
                 createdAt: '2026-12-02T00:01:00Z',
                 updatedAt: '2026-12-02T00:01:00Z',
               },
@@ -647,5 +654,265 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
         ),
       ).toBeInTheDocument();
     });
+  });
+
+  it('muestra diálogo de eliminación permanente sin movimientos y borra la cuenta tras confirmar', async () => {
+    const user = userEvent.setup();
+    let accountsStore: AccountWithBalance[] = [
+      {
+        id: 1,
+        name: 'Efectivo',
+        type: 'CASH',
+        currency: 'COP',
+        initialBalance: 10000,
+        balance: 10000,
+        archived: false,
+        isDefault: true,
+        hasTransactions: false,
+        createdAt: '2026-12-02T00:00:00Z',
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+    ];
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            accounts: accountsStore,
+            summary: {
+              totalBalance: accountsStore.reduce((acc, item) => acc + item.balance, 0),
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts/1' && method === 'DELETE') {
+        accountsStore = [];
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAccountsPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Eliminar cuenta Efectivo' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('¿Eliminar «Efectivo»?')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/se eliminará de forma permanente/i),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar cuenta' }));
+
+    expect(await screen.findByText('Cuenta «Efectivo» eliminada.')).toBeInTheDocument();
+    expect(screen.getByText('Crea tu primera cuenta para empezar')).toBeInTheDocument();
+  });
+
+  it('muestra diálogo de archivo cuando tiene movimientos, archiva y actualiza el saldo total', async () => {
+    const user = userEvent.setup();
+    let accountsStore: AccountWithBalance[] = [
+      {
+        id: 1,
+        name: 'Cuenta Principal',
+        type: 'BANK',
+        currency: 'COP',
+        initialBalance: 100000,
+        balance: 100000,
+        archived: false,
+        isDefault: true,
+        hasTransactions: true,
+        createdAt: '2026-12-02T00:00:00Z',
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+      {
+        id: 2,
+        name: 'Billetera',
+        type: 'DIGITAL_WALLET',
+        currency: 'COP',
+        initialBalance: 50000,
+        balance: 50000,
+        archived: false,
+        isDefault: false,
+        hasTransactions: false,
+        createdAt: '2026-12-02T00:01:00Z',
+        updatedAt: '2026-12-02T00:01:00Z',
+      },
+    ];
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        const active = accountsStore.filter((item) => !item.archived);
+        return new Response(
+          JSON.stringify({
+            accounts: active,
+            summary: {
+              totalBalance: active.reduce((acc, item) => acc + item.balance, 0),
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts/1' && method === 'DELETE') {
+        accountsStore = accountsStore.map((item) =>
+          item.id === 1
+            ? { ...item, archived: true, isDefault: false }
+            : { ...item, isDefault: true },
+        );
+        return new Response(JSON.stringify({ archived: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAccountsPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Eliminar cuenta Cuenta Principal' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('¿Archivar «Cuenta Principal»?')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/se archivará porque tiene movimientos registrados/i),
+    ).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Archivar cuenta' }));
+
+    expect(
+      await screen.findByText('Cuenta «Cuenta Principal» archivada. Su historial se conserva.'),
+    ).toBeInTheDocument();
+
+    const summaryCard = screen.getByRole('region', { name: 'Saldo total' });
+    expect(within(summaryCard).getByText(/50\.000,00/)).toBeInTheDocument();
+    const listRegion = screen.getByRole('region', { name: 'Listado de cuentas' });
+    expect(within(listRegion).queryByText('Cuenta Principal')).not.toBeInTheDocument();
+    expect(within(listRegion).getByText('Billetera')).toBeInTheDocument();
+  });
+
+  it('expande sección Archivadas, permite restaurar y muestra error 409 si hay choque de nombre', async () => {
+    const user = userEvent.setup();
+    let accountsStore: AccountWithBalance[] = [
+      {
+        id: 1,
+        name: 'Efectivo',
+        type: 'CASH',
+        currency: 'COP',
+        initialBalance: 80000,
+        balance: 80000,
+        archived: true,
+        isDefault: false,
+        hasTransactions: true,
+        createdAt: '2026-12-02T00:00:00Z',
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+      {
+        id: 2,
+        name: 'Efectivo',
+        type: 'BANK',
+        currency: 'COP',
+        initialBalance: 20000,
+        balance: 20000,
+        archived: false,
+        isDefault: true,
+        hasTransactions: false,
+        createdAt: '2026-12-02T00:01:00Z',
+        updatedAt: '2026-12-02T00:01:00Z',
+      },
+    ];
+    let unarchiveAttempts = 0;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        const active = accountsStore.filter((item) => !item.archived);
+        return new Response(
+          JSON.stringify({
+            accounts: active,
+            summary: {
+              totalBalance: active.reduce((acc, item) => acc + item.balance, 0),
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts?includeArchived=true' && method === 'GET') {
+        const active = accountsStore.filter((item) => !item.archived);
+        return new Response(
+          JSON.stringify({
+            accounts: accountsStore,
+            summary: {
+              totalBalance: active.reduce((acc, item) => acc + item.balance, 0),
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts/1/unarchive' && method === 'POST') {
+        unarchiveAttempts += 1;
+        if (unarchiveAttempts === 1) {
+          return new Response(
+            JSON.stringify({
+              code: 'ACCOUNT_NAME_ALREADY_EXISTS',
+              message:
+                'Ya tienes una cuenta activa con ese nombre. Renombra la otra cuenta antes de restaurar esta.',
+              details: [],
+            }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        accountsStore = accountsStore.map((item) =>
+          item.id === 1 ? { ...item, archived: false } : item,
+        );
+        return new Response(
+          JSON.stringify(accountsStore.find((item) => item.id === 1)),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAccountsPage();
+
+    const archivedSection = await screen.findByRole('region', { name: 'Cuentas archivadas' });
+    const toggleButton = within(archivedSection).getByRole('button', { name: /Archivadas/i });
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggleButton);
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+
+    const restoreButton = await within(archivedSection).findByRole('button', {
+      name: 'Restaurar cuenta Efectivo',
+    });
+    await user.click(restoreButton);
+
+    expect(
+      await within(archivedSection).findByText(
+        /Ya tienes una cuenta activa con ese nombre\. Renombra la otra cuenta antes de restaurar esta\./i,
+      ),
+    ).toBeInTheDocument();
+
+    // Segundo intento exitoso tras liberar conflicto
+    await user.click(restoreButton);
+
+    expect(
+      await screen.findByText('Cuenta «Efectivo» restaurada correctamente.'),
+    ).toBeInTheDocument();
+    const summaryCard = screen.getByRole('region', { name: 'Saldo total' });
+    expect(within(summaryCard).getByText(/100\.000,00/)).toBeInTheDocument();
   });
 });

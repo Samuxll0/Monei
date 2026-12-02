@@ -19,10 +19,14 @@ public record AccountWithBalanceResponse(
         BigDecimal balance,
         boolean archived,
         boolean isDefault,
+        boolean hasTransactions,
         Instant createdAt,
         Instant updatedAt) {
 
-    public static AccountWithBalanceResponse from(Account account, BigDecimal balance) {
+    public static AccountWithBalanceResponse from(
+            Account account,
+            BigDecimal balance,
+            boolean hasTransactions) {
         return new AccountWithBalanceResponse(
                 account.getId(),
                 account.getName(),
@@ -32,6 +36,7 @@ public record AccountWithBalanceResponse(
                 balance.setScale(2, RoundingMode.UNNECESSARY),
                 account.isArchived(),
                 account.isDefault(),
+                hasTransactions,
                 account.getCreatedAt(),
                 account.getUpdatedAt());
     }

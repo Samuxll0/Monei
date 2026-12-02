@@ -18,6 +18,11 @@ export interface AccountItem {
 
 export interface AccountWithBalance extends AccountItem {
   balance: number;
+  hasTransactions: boolean;
+}
+
+export interface DeleteAccountResult {
+  archived: boolean;
 }
 
 export interface AccountSummary {
@@ -44,6 +49,7 @@ export interface UpdateAccountPayload {
 }
 
 export const ACCOUNTS_QUERY_KEY = ['accounts'] as const;
+export const ACCOUNTS_ARCHIVED_QUERY_KEY = ['accounts', 'archived'] as const;
 
 export const ACCOUNT_TYPES: ReadonlyArray<{
   value: AccountType;
@@ -92,6 +98,19 @@ export async function updateAccount(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteAccount(id: number): Promise<DeleteAccountResult> {
+  const result = await apiFetch<DeleteAccountResult | undefined>(`/api/v1/accounts/${id}`, {
+    method: 'DELETE',
+  });
+  return { archived: result?.archived ?? false };
+}
+
+export async function unarchiveAccount(id: number): Promise<AccountWithBalance> {
+  return apiFetch<AccountWithBalance>(`/api/v1/accounts/${id}/unarchive`, {
+    method: 'POST',
   });
 }
 

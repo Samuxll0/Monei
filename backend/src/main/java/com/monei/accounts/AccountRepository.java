@@ -32,6 +32,14 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
             """)
     List<Account> findActiveByUserIdOrdered(@Param("userId") Long userId);
 
+    @Query("""
+            SELECT a
+            FROM Account a
+            WHERE a.userId = :userId AND a.archived = false
+            ORDER BY a.createdAt ASC, a.id ASC
+            """)
+    List<Account> findActiveByUserIdOrderByOldest(@Param("userId") Long userId);
+
     boolean existsByUserIdAndArchivedFalseAndNameIgnoreCase(Long userId, String name);
 
     boolean existsByUserIdAndArchivedFalseAndNameIgnoreCaseAndIdNot(Long userId, String name, Long id);

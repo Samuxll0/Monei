@@ -4,12 +4,16 @@ import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { AccountForm, AccountTypeIcon } from './AccountForm';
+import { DeleteAccountDialog } from './DeleteAccountDialog';
 import {
+  ACCOUNTS_ARCHIVED_QUERY_KEY,
   ACCOUNTS_QUERY_KEY,
   createAccount,
+  deleteAccount,
   formatCurrency,
   getAccountTypeLabel,
   listAccounts,
+  unarchiveAccount,
   updateAccount,
   type AccountWithBalance,
   type CreateAccountPayload,
@@ -20,12 +24,22 @@ export function AccountsPage() {
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountWithBalance | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState<AccountWithBalance | null>(null);
+  const [isArchivedOpen, setIsArchivedOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [archivedError, setArchivedError] = useState<string | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
 
   const accountsQuery = useQuery({
     queryKey: ACCOUNTS_QUERY_KEY,
     queryFn: () => listAccounts(false),
+  });
+
+  const archivedAccountsQuery = useQuery({
+    queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY,
+    queryFn: () => listAccounts(true),
+    enabled: isArchivedOpen,
   });
 
   const createMutation = useMutation({
@@ -59,6 +73,47 @@ export function AccountsPage() {
         setServerError(error.message);
       } else {
         setServerError('No pudimos actualizar la cuenta. Revisa tu conexión e intenta de nuevo.');
+      }
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteAccount,
+    onSuccess: async (result, deletedId) => {
+      const targetName = deletingAccount?.name ?? 'la cuenta';
+      await queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
+      if (editingAccount?.id === deletedId) {
+        setEditingAccount(null);
+      }
+      setDeleteError(null);
+      setDeletingAccount(null);
+      setFeedbackBanner(
+        result.archived
+          ? `Cuenta «${targetName}» archivada. Su historial se conserva.`
+          : `Cuenta «${targetName}» eliminada.`,
+      );
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError) {
+        setDeleteError(error.message);
+      } else {
+        setDeleteError('No pudimos completar la acción. Revisa tu conexión e intenta de nuevo.');
+      }
+    },
+  });
+
+  const unarchiveMutation = useMutation({
+    mutationFn: unarchiveAccount,
+    onSuccess: async (restored) => {
+      await queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
+      setArchivedError(null);
+      setFeedbackBanner(`Cuenta «${restored.name}» restaurada correctamente.`);
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError) {
+        setArchivedError(error.message);
+      } else {
+        setArchivedError('No pudimos restaurar la cuenta. Revisa tu conexión e intenta de nuevo.');
       }
     },
   });
@@ -98,7 +153,35 @@ export function AccountsPage() {
     await updateMutation.mutateAsync({ id: editingAccount.id, payload });
   };
 
+  const handleOpenDeleteDialog = (account: AccountWithBalance) => {
+    setDeleteError(null);
+    setFeedbackBanner(null);
+    setDeletingAccount(account);
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deletingAccount) {
+      return;
+    }
+    setDeleteError(null);
+    deleteMutation.mutate(deletingAccount.id);
+  };
+
+  const handleToggleArchived = () => {
+    setArchivedError(null);
+    setIsArchivedOpen((prev) => !prev);
+  };
+
+  const handleUnarchive = (account: AccountWithBalance) => {
+    setArchivedError(null);
+    setFeedbackBanner(null);
+    unarchiveMutation.mutate(account.id);
+  };
+
   const accounts = accountsQuery.data?.accounts ?? [];
+  const archivedAccounts = (archivedAccountsQuery.data?.accounts ?? []).filter(
+    (account) => account.archived,
+  );
   const summary = accountsQuery.data?.summary;
   const isTotalNegative = (summary?.totalBalance ?? 0) < 0;
   const isFormOpen = isCreateOpen || editingAccount !== null;
@@ -310,7 +393,7 @@ export function AccountsPage() {
                             ) : null}
                           </div>
                         </div>
-                        <div className="mt-3 flex justify-end border-t border-slate-100 pt-2.5">
+                        <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-2.5">
                           <button
                             type="button"
                             aria-label={`Editar cuenta ${account.name}`}
@@ -319,6 +402,14 @@ export function AccountsPage() {
                           >
                             Editar
                           </button>
+                          <button
+                            type="button"
+                            aria-label={`Eliminar cuenta ${account.name}`}
+                            onClick={() => handleOpenDeleteDialog(account)}
+                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                          >
+                            Eliminar
+                          </button>
                         </div>
                       </li>
                     );
@@ -326,9 +417,101 @@ export function AccountsPage() {
                 </ul>
               </section>
             ) : null}
+
+            <section
+              aria-label="Cuentas archivadas"
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+            >
+              <button
+                type="button"
+                aria-expanded={isArchivedOpen}
+                onClick={handleToggleArchived}
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-1 text-left text-sm font-semibold text-slate-800 transition hover:text-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              >
+                <span>Archivadas</span>
+                <span aria-hidden="true" className="text-xs text-slate-500">
+                  {isArchivedOpen ? '▲' : '▼'}
+                </span>
+              </button>
+
+              {isArchivedOpen ? (
+                <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                  {archivedError ? (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                    >
+                      {archivedError}
+                    </div>
+                  ) : null}
+
+                  {archivedAccountsQuery.isLoading ? (
+                    <p role="status" className="text-sm text-slate-600">
+                      Cargando cuentas archivadas…
+                    </p>
+                  ) : archivedAccountsQuery.isError ? (
+                    <div role="alert" className="space-y-3">
+                      <p className="text-sm text-red-700">
+                        No pudimos cargar tus cuentas archivadas.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void archivedAccountsQuery.refetch()}
+                        className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+                      >
+                        Reintentar
+                      </button>
+                    </div>
+                  ) : archivedAccounts.length === 0 ? (
+                    <p className="text-sm text-slate-500">No tienes cuentas archivadas.</p>
+                  ) : (
+                    <ul className="space-y-2.5">
+                      {archivedAccounts.map((account) => (
+                        <li
+                          key={account.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {account.name}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {getAccountTypeLabel(account.type)} ·{' '}
+                              {formatCurrency(account.balance, account.currency)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={`Restaurar cuenta ${account.name}`}
+                            disabled={unarchiveMutation.isPending}
+                            onClick={() => handleUnarchive(account)}
+                            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-teal-700 bg-white px-3.5 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                          >
+                            Restaurar
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
+            </section>
           </div>
         )}
       </div>
+
+      {deletingAccount ? (
+        <DeleteAccountDialog
+          account={deletingAccount}
+          isSubmitting={deleteMutation.isPending}
+          error={deleteError}
+          onCancel={() => {
+            setDeleteError(null);
+            setDeletingAccount(null);
+          }}
+          onConfirm={handleConfirmDelete}
+        />
+      ) : null}
     </main>
   );
 }

@@ -4,11 +4,13 @@ import com.monei.accounts.dto.AccountResponse;
 import com.monei.accounts.dto.AccountWithBalanceResponse;
 import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.accounts.dto.CreateAccountRequest;
+import com.monei.accounts.dto.DeleteAccountResponse;
 import com.monei.accounts.dto.UpdateAccountRequest;
 import com.monei.auth.CurrentUserProvider;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,5 +55,19 @@ public class AccountController {
             @RequestBody UpdateAccountRequest request) {
         Long userId = currentUserProvider.requireUserId();
         return ResponseEntity.ok(accountService.updateAccount(userId, id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<DeleteAccountResponse> deleteAccount(@PathVariable Long id) {
+        Long userId = currentUserProvider.requireUserId();
+        return accountService.deleteOrArchiveAccount(userId, id)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/{id}/unarchive")
+    public ResponseEntity<AccountWithBalanceResponse> unarchiveAccount(@PathVariable Long id) {
+        Long userId = currentUserProvider.requireUserId();
+        return ResponseEntity.ok(accountService.unarchiveAccount(userId, id));
     }
 }
