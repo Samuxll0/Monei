@@ -3,8 +3,11 @@ package com.monei.categories;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.reset;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.monei.AbstractTwoUserIntegrationTest;
 import com.monei.auth.UserVerifiedEvent;
 import com.monei.auth.dto.AccessTokenResponse;
@@ -23,9 +26,15 @@ import com.monei.common.validation.DnsMxResolver;
 import com.monei.common.validation.MxLookupResult;
 import com.monei.users.User;
 import com.monei.users.UserStatus;
+import java.math.BigDecimal;
+import java.net.URI;
 import java.net.URLDecoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -36,6 +45,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
@@ -43,12 +53,20 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 @Import(CategoryIT.TestSupportConfig.class)
 class CategoryIT extends AbstractTwoUserIntegrationTest {
 
     private static final Pattern TOKEN_URL_PATTERN = Pattern.compile("token=([^\\s\"<]+)");
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Autowired
     private CategoryRepository categoryRepository;
@@ -62,8 +80,14 @@ class CategoryIT extends AbstractTwoUserIntegrationTest {
     @MockitoSpyBean
     private CategorySeeder categorySeeder;
 
+    @MockitoSpyBean
+    private CategoryTransactionPort categoryTransactionPort;
+
+    private final HttpClient httpClient = HttpClient.newHttpClient();
+
     @BeforeEach
     void setUp() {
+        reset(categorySeeder, categoryTransactionPort);
         cleanUsersAndAuthTables();
         rateLimiter.clear();
         fakeEmailSender.reset();
@@ -71,6 +95,7 @@ class CategoryIT extends AbstractTwoUserIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        reset(categorySeeder, categoryTransactionPort);
         cleanUsersAndAuthTables();
         rateLimiter.clear();
         fakeEmailSender.reset();
@@ -655,6 +680,347 @@ class CategoryIT extends AbstractTwoUserIntegrationTest {
                 .flatMap(root -> root.children().stream())
                 .map(CategoryResponse::name))
                 .doesNotContain("Privada A");
+    }
+
+    @Test
+    void editsCategoryAndSubcategoryWithoutAlteringExistingTransactions() throws Exception {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+        Long userId = userRepository.findByEmail("ana@mail.com").orElseThrow().getId();
+        Long accountId = insertAccount(userId, "Efectivo");
+
+        CategoryResponse comida = findCategoryByName(accessToken, CategoryType.EXPENSE, "Comida");
+        Long txId = insertTransaction(userId, accountId, comida.id(), "45000.00");
+
+        CategoryResponse market = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Mercado", null, "#F97316", "shopping-bag", comida.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class).getBody();
+        assertThat(market).isNotNull();
+
+        HttpResponse<String> updatedRootRaw = patchCategory(
+                accessToken,
+                comida.id(),
+                """
+                {"name":"Alimentación","color":"#D97706","icon":"coffee"}
+                """);
+        assertThat(updatedRootRaw.statusCode()).isEqualTo(200);
+        CategoryResponse updatedRoot = objectMapper.readValue(updatedRootRaw.body(), CategoryResponse.class);
+        assertThat(updatedRoot.name()).isEqualTo("Alimentación");
+        assertThat(updatedRoot.color()).isEqualTo("#D97706");
+        assertThat(updatedRoot.icon()).isEqualTo("coffee");
+        assertThat(updatedRoot.transactionCount()).isEqualTo(1L);
+
+        HttpResponse<String> sameNameUpdateRaw = patchCategory(
+                accessToken,
+                comida.id(),
+                """
+                {"name":"Alimentación","color":"#16A34A","icon":"utensils"}
+                """);
+        assertThat(sameNameUpdateRaw.statusCode()).isEqualTo(200);
+
+        HttpResponse<String> duplicateUpdateRaw = patchCategory(
+                accessToken,
+                comida.id(),
+                """
+                {"name":"transporte"}
+                """);
+        assertThat(duplicateUpdateRaw.statusCode()).isEqualTo(409);
+        ApiErrorResponse conflict = objectMapper.readValue(duplicateUpdateRaw.body(), ApiErrorResponse.class);
+        assertThat(conflict.code()).isEqualTo("CATEGORY_NAME_ALREADY_EXISTS");
+
+        HttpResponse<String> invalidColorRaw = patchCategory(
+                accessToken,
+                comida.id(),
+                """
+                {"color":"#000000"}
+                """);
+        assertThat(invalidColorRaw.statusCode()).isEqualTo(400);
+
+        HttpResponse<String> updatedSubRaw = patchCategory(
+                accessToken,
+                market.id(),
+                """
+                {"name":"Supermercado","color":"#10B981","icon":"shopping-bag"}
+                """);
+        assertThat(updatedSubRaw.statusCode()).isEqualTo(200);
+        CategoryResponse updatedSub = objectMapper.readValue(updatedSubRaw.body(), CategoryResponse.class);
+        assertThat(updatedSub.name()).isEqualTo("Supermercado");
+        assertThat(updatedSub.parentId()).isEqualTo(comida.id());
+
+        Long persistedCategoryId = jdbcTemplate.queryForObject(
+                "SELECT category_id FROM transactions WHERE id = ?",
+                Long.class,
+                txId);
+        BigDecimal persistedAmount = jdbcTemplate.queryForObject(
+                "SELECT amount FROM transactions WHERE id = ?",
+                BigDecimal.class,
+                txId);
+        assertThat(persistedCategoryId).isEqualTo(comida.id());
+        assertThat(persistedAmount).isEqualByComparingTo("45000.00");
+    }
+
+    @Test
+    void deletesCategoryWithoutTransactionsDirectly() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        CategoryResponse custom = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Mascotas", CategoryType.EXPENSE, "#8B5CF6", "gift"),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class).getBody();
+        assertThat(custom).isNotNull();
+
+        ResponseEntity<Void> deleted = restTemplate.exchange(
+                "/api/v1/categories/" + custom.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                Void.class);
+        assertThat(deleted.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        CategoryResponse[] expenses = restTemplate.exchange(
+                "/api/v1/categories?type=EXPENSE",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class).getBody();
+        assertThat(Arrays.asList(expenses))
+                .extracting(CategoryResponse::name)
+                .doesNotContain("Mascotas");
+    }
+
+    @Test
+    void deletesCategoryWithSubcategoryAndReassignsTransactionsAtomicallyWithoutOrphans() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+        Long userId = userRepository.findByEmail("ana@mail.com").orElseThrow().getId();
+        Long accountId = insertAccount(userId, "Banco");
+
+        CategoryResponse comida = findCategoryByName(accessToken, CategoryType.EXPENSE, "Comida");
+        CategoryResponse otros = findCategoryByName(accessToken, CategoryType.EXPENSE, "Otros");
+        CategoryResponse salario = findCategoryByName(accessToken, CategoryType.INCOME, "Salario");
+
+        CategoryResponse mercado = restTemplate.exchange(
+                "/api/v1/categories",
+                HttpMethod.POST,
+                new HttpEntity<>(
+                        new CreateCategoryRequest("Mercado", null, "#F97316", "shopping-bag", comida.id()),
+                        bearerHeaders(accessToken)),
+                CategoryResponse.class).getBody();
+        assertThat(mercado).isNotNull();
+
+        Long txRootId = insertTransaction(userId, accountId, comida.id(), "25000.00");
+        Long txSubId = insertTransaction(userId, accountId, mercado.id(), "80000.00");
+
+        CategoryResponse comidaWithCounts = findCategoryByName(accessToken, CategoryType.EXPENSE, "Comida");
+        assertThat(comidaWithCounts.transactionCount()).isEqualTo(2L);
+        assertThat(comidaWithCounts.children()).hasSize(1);
+        assertThat(comidaWithCounts.children().get(0).transactionCount()).isEqualTo(1L);
+
+        ResponseEntity<ApiErrorResponse> missingReassign = restTemplate.exchange(
+                "/api/v1/categories/" + comida.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                ApiErrorResponse.class);
+        assertThat(missingReassign.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(missingReassign.getBody()).isNotNull();
+        assertThat(missingReassign.getBody().code()).isEqualTo("CATEGORY_HAS_TRANSACTIONS");
+
+        ResponseEntity<ApiErrorResponse> wrongTypeTarget = restTemplate.exchange(
+                "/api/v1/categories/" + comida.id() + "?reassignTo=" + salario.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                ApiErrorResponse.class);
+        assertThat(wrongTypeTarget.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(wrongTypeTarget.getBody()).isNotNull();
+        assertThat(wrongTypeTarget.getBody().code()).isEqualTo("VALIDATION_ERROR");
+
+        ResponseEntity<ApiErrorResponse> childAsTarget = restTemplate.exchange(
+                "/api/v1/categories/" + comida.id() + "?reassignTo=" + mercado.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                ApiErrorResponse.class);
+        assertThat(childAsTarget.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(childAsTarget.getBody()).isNotNull();
+        assertThat(childAsTarget.getBody().code()).isEqualTo("VALIDATION_ERROR");
+
+        ResponseEntity<Void> reassignedDelete = restTemplate.exchange(
+                "/api/v1/categories/" + comida.id() + "?reassignTo=" + otros.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                Void.class);
+        assertThat(reassignedDelete.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        assertThat(categoryRepository.findById(comida.id())).isEmpty();
+        assertThat(categoryRepository.findById(mercado.id())).isEmpty();
+
+        Long newCatRootTx = jdbcTemplate.queryForObject(
+                "SELECT category_id FROM transactions WHERE id = ?",
+                Long.class,
+                txRootId);
+        Long newCatSubTx = jdbcTemplate.queryForObject(
+                "SELECT category_id FROM transactions WHERE id = ?",
+                Long.class,
+                txSubId);
+        assertThat(newCatRootTx).isEqualTo(otros.id());
+        assertThat(newCatSubTx).isEqualTo(otros.id());
+
+        Integer orphanTransactions = jdbcTemplate.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM transactions t
+                LEFT JOIN categories c ON t.category_id = c.id
+                WHERE t.category_id IS NOT NULL AND c.id IS NULL
+                """,
+                Integer.class);
+        assertThat(orphanTransactions).isZero();
+    }
+
+    @Test
+    void protectsDefaultFallbackCategoriesFromDeletion() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        CategoryResponse otros = findCategoryByName(accessToken, CategoryType.EXPENSE, "Otros");
+        CategoryResponse otrosIngresos = findCategoryByName(accessToken, CategoryType.INCOME, "Otros ingresos");
+
+        for (CategoryResponse protectedCat : List.of(otros, otrosIngresos)) {
+            ResponseEntity<ApiErrorResponse> response = restTemplate.exchange(
+                    "/api/v1/categories/" + protectedCat.id(),
+                    HttpMethod.DELETE,
+                    new HttpEntity<>(bearerHeaders(accessToken)),
+                    ApiErrorResponse.class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(response.getBody()).isNotNull();
+            assertThat(response.getBody().code()).isEqualTo("CATEGORY_PROTECTED");
+            assertThat(categoryRepository.findById(protectedCat.id())).isPresent();
+        }
+    }
+
+    @Test
+    void rollsBackReassignmentAndDeletionWhenFailureOccursMidTransaction() {
+        String accessToken = registerVerifyAndLogin("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+        Long userId = userRepository.findByEmail("ana@mail.com").orElseThrow().getId();
+        Long accountId = insertAccount(userId, "Efectivo");
+
+        CategoryResponse comida = findCategoryByName(accessToken, CategoryType.EXPENSE, "Comida");
+        CategoryResponse otros = findCategoryByName(accessToken, CategoryType.EXPENSE, "Otros");
+        Long txId = insertTransaction(userId, accountId, comida.id(), "30000.00");
+
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            throw new IllegalStateException("Fallo simulado a mitad de la reasignación");
+        }).when(categoryTransactionPort).reassignTransactions(anyLong(), any(), anyLong());
+
+        ResponseEntity<ApiErrorResponse> deleteFailure = restTemplate.exchange(
+                "/api/v1/categories/" + comida.id() + "?reassignTo=" + otros.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                ApiErrorResponse.class);
+        assertThat(deleteFailure.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+
+        assertThat(categoryRepository.findById(comida.id())).isPresent();
+        Long txCategoryAfterRollback = jdbcTemplate.queryForObject(
+                "SELECT category_id FROM transactions WHERE id = ?",
+                Long.class,
+                txId);
+        assertThat(txCategoryAfterRollback).isEqualTo(comida.id());
+    }
+
+    @Test
+    void enforcesOwnershipOnEditDeleteAndReassignmentBetweenTwoUsers() throws Exception {
+        String tokenA = registerVerifyAndLogin("Usuario Uno", "uno@mail.com", "ClaveUno123");
+        String tokenB = registerVerifyAndLogin("Usuario Dos", "dos@mail.com", "ClaveDos123");
+
+        CategoryResponse comidaA = findCategoryByName(tokenA, CategoryType.EXPENSE, "Comida");
+        CategoryResponse comidaB = findCategoryByName(tokenB, CategoryType.EXPENSE, "Comida");
+
+        HttpResponse<String> foreignPatch = patchCategory(
+                tokenB,
+                comidaA.id(),
+                """
+                {"name":"Hackeada"}
+                """);
+        assertThat(foreignPatch.statusCode()).isEqualTo(404);
+        assertThat(categoryRepository.findById(comidaA.id()).orElseThrow().getName()).isEqualTo("Comida");
+
+        ResponseEntity<ApiErrorResponse> foreignDelete = restTemplate.exchange(
+                "/api/v1/categories/" + comidaA.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(tokenB)),
+                ApiErrorResponse.class);
+        assertThat(foreignDelete.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(categoryRepository.findById(comidaA.id())).isPresent();
+
+        ResponseEntity<ApiErrorResponse> foreignReassignTarget = restTemplate.exchange(
+                "/api/v1/categories/" + comidaB.id() + "?reassignTo=" + comidaA.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(tokenB)),
+                ApiErrorResponse.class);
+        assertThat(foreignReassignTarget.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(categoryRepository.findById(comidaB.id())).isPresent();
+
+        ResponseEntity<ApiErrorResponse> unauthenticatedDelete = restTemplate.exchange(
+                "/api/v1/categories/" + comidaA.id(),
+                HttpMethod.DELETE,
+                HttpEntity.EMPTY,
+                ApiErrorResponse.class);
+        assertThat(unauthenticatedDelete.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    private CategoryResponse findCategoryByName(String accessToken, CategoryType type, String name) {
+        CategoryResponse[] categories = restTemplate.exchange(
+                "/api/v1/categories?type=" + type,
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                CategoryResponse[].class).getBody();
+        assertThat(categories).isNotNull();
+        return Arrays.stream(categories)
+                .filter(cat -> name.equals(cat.name()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private HttpResponse<String> patchCategory(String accessToken, Long id, String jsonBody)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + port + "/api/v1/categories/" + id))
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private Long insertAccount(Long userId, String name) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            var ps = connection.prepareStatement(
+                    "INSERT INTO accounts (user_id, name, type) VALUES (?, ?, 'CASH')",
+                    new String[] {"id"});
+            ps.setLong(1, userId);
+            ps.setString(2, name);
+            return ps;
+        }, keyHolder);
+        return keyHolder.getKey().longValue();
+    }
+
+    private Long insertTransaction(Long userId, Long accountId, Long categoryId, String amount) {
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            var ps = connection.prepareStatement(
+                    "INSERT INTO transactions (user_id, account_id, category_id, amount, occurred_on) VALUES (?, ?, ?, ?, ?)",
+                    new String[] {"id"});
+            ps.setLong(1, userId);
+            ps.setLong(2, accountId);
+            ps.setLong(3, categoryId);
+            ps.setBigDecimal(4, new BigDecimal(amount));
+            ps.setObject(5, LocalDate.of(2026, 12, 1));
+            return ps;
+        }, keyHolder);
+        return keyHolder.getKey().longValue();
     }
 
     private String registerVerifyAndLogin(String name, String email, String password) {

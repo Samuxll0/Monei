@@ -1,17 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { CategoryForm } from './CategoryForm';
 import { CategoryIcon } from './CategoryIcon';
 import {
+  DeleteCategoryDialog,
+  type ReplacementCategoryOption,
+} from './DeleteCategoryDialog';
+import {
   CATEGORIES_QUERY_KEY,
   createCategory,
+  deleteCategory,
   listCategories,
+  updateCategory,
   type CategoryItem,
   type CategoryType,
   type CreateCategoryPayload,
+  type UpdateCategoryPayload,
 } from './categoriesApi';
 
 const CATEGORY_TABS: ReadonlyArray<{ type: CategoryType; label: string }> = [
@@ -19,13 +26,59 @@ const CATEGORY_TABS: ReadonlyArray<{ type: CategoryType; label: string }> = [
   { type: 'INCOME', label: 'Ingresos' },
 ];
 
+function buildReplacementOptions(
+  categories: readonly CategoryItem[],
+  target: CategoryItem | null,
+): ReplacementCategoryOption[] {
+  if (!target) {
+    return [];
+  }
+
+  const excludedIds = new Set<number>([
+    target.id,
+    ...target.children.map((child) => child.id),
+  ]);
+
+  const options: ReplacementCategoryOption[] = [];
+  for (const root of categories) {
+    if (root.type !== target.type) {
+      continue;
+    }
+    if (!excludedIds.has(root.id)) {
+      options.push({ id: root.id, label: root.name });
+    }
+    for (const child of root.children) {
+      if (!excludedIds.has(child.id)) {
+        options.push({ id: child.id, label: `${root.name} › ${child.name}` });
+      }
+    }
+  }
+
+  return options.sort((a, b) => {
+    const aIsDefault = categories.some((c) => c.id === a.id && c.isDefault);
+    const bIsDefault = categories.some((c) => c.id === b.id && c.isDefault);
+    if (aIsDefault && !bIsDefault) {
+      return -1;
+    }
+    if (!aIsDefault && bIsDefault) {
+      return 1;
+    }
+    return 0;
+  });
+}
+
 export function CategoriesPage() {
   const queryClient = useQueryClient();
   const [activeType, setActiveType] = useState<CategoryType>('EXPENSE');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [subcategoryParent, setSubcategoryParent] = useState<CategoryItem | null>(null);
+  const [editingCategory, setEditingCategory] = useState<CategoryItem | null>(null);
+  const [deletingCategory, setDeletingCategory] = useState<CategoryItem | null>(null);
+  const [forcedAffectedCount, setForcedAffectedCount] = useState<number | null>(null);
   const [expandedIds, setExpandedIds] = useState<number[]>([]);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
 
   const categoriesQuery = useQuery({
     queryKey: [...CATEGORIES_QUERY_KEY, activeType],
@@ -35,27 +88,87 @@ export function CategoriesPage() {
   const createMutation = useMutation({
     mutationFn: (payload: CreateCategoryPayload) => createCategory(payload),
     onSuccess: async (created) => {
-      setCreateError(null);
+      setFormError(null);
       if (created.parentId !== null) {
         const parentId = created.parentId;
         setSubcategoryParent(null);
-        setExpandedIds((current) => (current.includes(parentId) ? current : [...current, parentId]));
+        setExpandedIds((current) =>
+          current.includes(parentId) ? current : [...current, parentId],
+        );
+        setFeedbackBanner(`Subcategoría «${created.name}» creada correctamente.`);
       } else {
         setShowCreateForm(false);
         setActiveType(created.type);
+        setFeedbackBanner(`Categoría «${created.name}» creada correctamente.`);
       }
       await queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
     },
     onError: (error) => {
       if (error instanceof ApiRequestError) {
-        setCreateError(error.message);
+        setFormError(error.message);
       } else {
-        setCreateError('No pudimos guardar la categoría. Revisa tu conexión e intenta de nuevo.');
+        setFormError('No pudimos guardar la categoría. Revisa tu conexión e intenta de nuevo.');
       }
     },
   });
 
-  const categories = categoriesQuery.data ?? [];
+  const updateMutation = useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: UpdateCategoryPayload }) =>
+      updateCategory(id, payload),
+    onSuccess: async (updated) => {
+      setFormError(null);
+      setEditingCategory(null);
+      setFeedbackBanner(`«${updated.name}» actualizada correctamente.`);
+      await queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError) {
+        setFormError(error.message);
+      } else {
+        setFormError(
+          'No pudimos actualizar la categoría. Revisa tu conexión e intenta de nuevo.',
+        );
+      }
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: ({ id, reassignTo }: { id: number; reassignTo?: number | null }) =>
+      deleteCategory(id, reassignTo),
+    onSuccess: async () => {
+      const targetName = deletingCategory?.name ?? 'la categoría';
+      setDeleteError(null);
+      setForcedAffectedCount(null);
+      setDeletingCategory(null);
+      setFeedbackBanner(`«${targetName}» eliminada correctamente.`);
+      await queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY });
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError) {
+        if (error.apiError?.code === 'CATEGORY_HAS_TRANSACTIONS') {
+          const detail = error.apiError.details.find((item) =>
+            item.startsWith('transactionCount:'),
+          );
+          const parsedCount = detail ? Number(detail.split(':')[1]?.trim()) : NaN;
+          if (Number.isFinite(parsedCount) && parsedCount > 0) {
+            setForcedAffectedCount(parsedCount);
+          }
+        }
+        setDeleteError(error.message);
+      } else {
+        setDeleteError(
+          'No pudimos eliminar la categoría. Revisa tu conexión e intenta de nuevo.',
+        );
+      }
+    },
+  });
+
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+
+  const replacementOptions = useMemo(
+    () => buildReplacementOptions(categories, deletingCategory),
+    [categories, deletingCategory],
+  );
 
   const toggleExpanded = (categoryId: number) => {
     setExpandedIds((current) =>
@@ -64,6 +177,31 @@ export function CategoriesPage() {
         : [...current, categoryId],
     );
   };
+
+  const openCreateRoot = () => {
+    setFormError(null);
+    setFeedbackBanner(null);
+    setSubcategoryParent(null);
+    setEditingCategory(null);
+    setShowCreateForm((current) => !current);
+  };
+
+  const openEditForm = (category: CategoryItem) => {
+    setFormError(null);
+    setFeedbackBanner(null);
+    setShowCreateForm(false);
+    setSubcategoryParent(null);
+    setEditingCategory(category);
+  };
+
+  const openDeleteDialog = (category: CategoryItem) => {
+    setDeleteError(null);
+    setForcedAffectedCount(null);
+    setFeedbackBanner(null);
+    setDeletingCategory(category);
+  };
+
+  const isFormOpen = showCreateForm || subcategoryParent !== null || editingCategory !== null;
 
   return (
     <main className="min-h-dvh bg-slate-50 text-slate-900">
@@ -78,8 +216,7 @@ export function CategoriesPage() {
             </Link>
             <h1 className="text-2xl font-bold text-slate-900">Categorías</h1>
             <p className="text-sm text-slate-600">
-              Organiza tus gastos e ingresos con categorías predeterminadas, propias y
-              subcategorías.
+              Organiza, edita y administra tus categorías y subcategorías de gastos e ingresos.
             </p>
           </div>
           <ProfileMenu />
@@ -88,31 +225,50 @@ export function CategoriesPage() {
         <div className="mb-4 flex items-center justify-end">
           <button
             type="button"
-            onClick={() => {
-              setCreateError(null);
-              setSubcategoryParent(null);
-              setShowCreateForm((current) => !current);
-            }}
+            onClick={openCreateRoot}
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             {showCreateForm ? 'Cerrar formulario' : '+ Nueva categoría'}
           </button>
         </div>
 
-        {showCreateForm || subcategoryParent ? (
+        {feedbackBanner ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900"
+          >
+            {feedbackBanner}
+          </div>
+        ) : null}
+
+        {isFormOpen ? (
           <CategoryForm
             defaultType={activeType}
             parentCategory={subcategoryParent}
+            editingCategory={editingCategory}
             onSubmitCategory={async (payload) => {
-              await createMutation.mutateAsync(payload);
+              if (editingCategory) {
+                await updateMutation.mutateAsync({
+                  id: editingCategory.id,
+                  payload: {
+                    name: payload.name,
+                    color: payload.color,
+                    icon: payload.icon,
+                  },
+                });
+              } else {
+                await createMutation.mutateAsync(payload);
+              }
             }}
             onCancel={() => {
-              setCreateError(null);
+              setFormError(null);
               setShowCreateForm(false);
               setSubcategoryParent(null);
+              setEditingCategory(null);
             }}
-            serverError={createError}
-            isSubmitting={createMutation.isPending}
+            serverError={formError}
+            isSubmitting={createMutation.isPending || updateMutation.isPending}
           />
         ) : null}
 
@@ -254,6 +410,27 @@ export function CategoriesPage() {
                       </div>
                     </button>
 
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-2">
+                      <button
+                        type="button"
+                        aria-label={`Editar ${category.name}`}
+                        onClick={() => openEditForm(category)}
+                        className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                      >
+                        Editar
+                      </button>
+                      {!category.isDefault ? (
+                        <button
+                          type="button"
+                          aria-label={`Eliminar ${category.name}`}
+                          onClick={() => openDeleteDialog(category)}
+                          className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                        >
+                          Eliminar
+                        </button>
+                      ) : null}
+                    </div>
+
                     {isExpanded ? (
                       <div
                         id={`subcategories-${category.id}`}
@@ -268,18 +445,38 @@ export function CategoriesPage() {
                             {category.children.map((child) => (
                               <li
                                 key={child.id}
-                                className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
                               >
-                                <span
-                                  data-testid={`category-color-${child.id}`}
-                                  style={{ backgroundColor: child.color }}
-                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
-                                >
-                                  <CategoryIcon icon={child.icon} className="h-4 w-4" />
-                                </span>
-                                <span className="truncate text-sm font-medium text-slate-900">
-                                  {child.name}
-                                </span>
+                                <div className="flex min-w-0 items-center gap-3">
+                                  <span
+                                    data-testid={`category-color-${child.id}`}
+                                    style={{ backgroundColor: child.color }}
+                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
+                                  >
+                                    <CategoryIcon icon={child.icon} className="h-4 w-4" />
+                                  </span>
+                                  <span className="truncate text-sm font-medium text-slate-900">
+                                    {child.name}
+                                  </span>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1">
+                                  <button
+                                    type="button"
+                                    aria-label={`Editar ${child.name}`}
+                                    onClick={() => openEditForm(child)}
+                                    className="inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                                  >
+                                    Editar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={`Eliminar ${child.name}`}
+                                    onClick={() => openDeleteDialog(child)}
+                                    className="inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                                  >
+                                    Eliminar
+                                  </button>
+                                </div>
                               </li>
                             ))}
                           </ul>
@@ -287,8 +484,10 @@ export function CategoriesPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            setCreateError(null);
+                            setFormError(null);
+                            setFeedbackBanner(null);
                             setShowCreateForm(false);
+                            setEditingCategory(null);
                             setSubcategoryParent(category);
                           }}
                           className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-teal-700 bg-white px-4 py-2 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
@@ -303,6 +502,29 @@ export function CategoriesPage() {
             </ul>
           )}
         </section>
+
+        {deletingCategory ? (
+          <DeleteCategoryDialog
+            category={deletingCategory}
+            replacementOptions={replacementOptions}
+            affectedTransactions={
+              forcedAffectedCount ?? deletingCategory.transactionCount
+            }
+            isSubmitting={deleteMutation.isPending}
+            error={deleteError}
+            onCancel={() => {
+              setDeleteError(null);
+              setForcedAffectedCount(null);
+              setDeletingCategory(null);
+            }}
+            onConfirm={(reassignTo) => {
+              deleteMutation.mutate({
+                id: deletingCategory.id,
+                reassignTo,
+              });
+            }}
+          />
+        ) : null}
       </div>
     </main>
   );

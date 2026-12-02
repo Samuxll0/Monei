@@ -10,6 +10,7 @@ export interface CategoryItem {
   icon: string;
   parentId: number | null;
   isDefault: boolean;
+  transactionCount: number;
   children: CategoryItem[];
 }
 
@@ -19,6 +20,12 @@ export interface CreateCategoryPayload {
   color: string;
   icon: string;
   parentId?: number | null;
+}
+
+export interface UpdateCategoryPayload {
+  name: string;
+  color: string;
+  icon: string;
 }
 
 export interface CategoryColorOption {
@@ -80,5 +87,28 @@ export async function createCategory(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
+  });
+}
+
+export async function updateCategory(
+  id: number,
+  payload: UpdateCategoryPayload,
+): Promise<CategoryItem> {
+  return apiFetch<CategoryItem>(`/api/v1/categories/${id}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteCategory(id: number, reassignTo?: number | null): Promise<void> {
+  const path =
+    reassignTo != null
+      ? `/api/v1/categories/${id}?reassignTo=${reassignTo}`
+      : `/api/v1/categories/${id}`;
+  await apiFetch<void>(path, {
+    method: 'DELETE',
   });
 }

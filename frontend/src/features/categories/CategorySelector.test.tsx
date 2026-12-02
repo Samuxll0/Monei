@@ -14,6 +14,7 @@ const CATEGORIES_FIXTURE: CategoryItem[] = [
     icon: 'utensils',
     parentId: null,
     isDefault: false,
+    transactionCount: 0,
     children: [
       {
         id: 101,
@@ -23,6 +24,7 @@ const CATEGORIES_FIXTURE: CategoryItem[] = [
         icon: 'shopping-bag',
         parentId: 1,
         isDefault: false,
+        transactionCount: 0,
         children: [],
       },
       {
@@ -33,6 +35,7 @@ const CATEGORIES_FIXTURE: CategoryItem[] = [
         icon: 'utensils',
         parentId: 1,
         isDefault: false,
+        transactionCount: 0,
         children: [],
       },
     ],
@@ -45,6 +48,7 @@ const CATEGORIES_FIXTURE: CategoryItem[] = [
     icon: 'car',
     parentId: null,
     isDefault: false,
+    transactionCount: 0,
     children: [],
   },
 ];

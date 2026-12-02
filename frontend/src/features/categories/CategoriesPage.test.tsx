@@ -19,6 +19,7 @@ const EXPENSE_FIXTURES: CategoryItem[] = [
     icon: 'utensils',
     parentId: null,
     isDefault: false,
+    transactionCount: 0,
     children: [],
   },
   {
@@ -29,6 +30,7 @@ const EXPENSE_FIXTURES: CategoryItem[] = [
     icon: 'car',
     parentId: null,
     isDefault: false,
+    transactionCount: 0,
     children: [],
   },
   {
@@ -39,6 +41,7 @@ const EXPENSE_FIXTURES: CategoryItem[] = [
     icon: 'ellipsis',
     parentId: null,
     isDefault: true,
+    transactionCount: 0,
     children: [],
   },
 ];
@@ -52,6 +55,7 @@ const INCOME_FIXTURES: CategoryItem[] = [
     icon: 'briefcase',
     parentId: null,
     isDefault: false,
+    transactionCount: 0,
     children: [],
   },
   {
@@ -62,6 +66,7 @@ const INCOME_FIXTURES: CategoryItem[] = [
     icon: 'wallet',
     parentId: null,
     isDefault: true,
+    transactionCount: 0,
     children: [],
   },
 ];
@@ -201,16 +206,20 @@ describe('Categorías predeterminadas (HU-4.1)', () => {
     expect(colorBadge).toHaveStyle({ backgroundColor: 'rgb(249, 115, 22)' });
     expect(colorBadge.querySelector('svg')).not.toBeNull();
 
-    // Fuera de alcance en HU-4.2: sin acciones de editar o eliminar
+    // Protegida no muestra Eliminar; las demás exponen Editar y Eliminar en HU-4.4
     expect(screen.getByRole('button', { name: /Nueva categoría/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Editar/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Eliminar/i })).not.toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Editar Comida' })).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Eliminar Comida' })).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Eliminar Otros' })).not.toBeInTheDocument();
 
     await user.click(incomeTab);
     expect(incomeTab).toHaveAttribute('aria-selected', 'true');
     expect(await within(panel).findByText('Salario')).toBeInTheDocument();
     expect(within(panel).getByText('Otros ingresos')).toBeInTheDocument();
     expect(within(panel).getByText('Protegida')).toBeInTheDocument();
+    expect(
+      within(panel).queryByRole('button', { name: 'Eliminar Otros ingresos' }),
+    ).not.toBeInTheDocument();
     expect(within(panel).queryByText('Comida')).not.toBeInTheDocument();
   });
 });
@@ -258,6 +267,7 @@ describe('Crear categoría personalizada (HU-4.2)', () => {
           icon: 'briefcase',
           parentId: null,
           isDefault: false,
+          transactionCount: 0,
           children: [],
         };
         incomeCategories = [...incomeCategories, created];
@@ -382,6 +392,7 @@ describe('Subcategorías (HU-4.3)', () => {
             icon: 'utensils',
             parentId: 1,
             isDefault: false,
+            transactionCount: 0,
             children: [],
           },
         ],
@@ -408,6 +419,7 @@ describe('Subcategorías (HU-4.3)', () => {
           icon: 'shopping-bag',
           parentId: 1,
           isDefault: false,
+          transactionCount: 0,
           children: [],
         };
         expenseCategories = expenseCategories.map((cat) =>
@@ -422,7 +434,7 @@ describe('Subcategorías (HU-4.3)', () => {
     });
 
     renderCategoriesPage();
-    const comidaToggle = await screen.findByRole('button', { name: /Comida/i });
+    const comidaToggle = await screen.findByRole('button', { name: /^Comida/i });
     expect(comidaToggle).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(comidaToggle);
@@ -480,7 +492,7 @@ describe('Subcategorías (HU-4.3)', () => {
     });
 
     renderCategoriesPage();
-    await user.click(await screen.findByRole('button', { name: /Comida/i }));
+    await user.click(await screen.findByRole('button', { name: /^Comida/i }));
     expect(screen.getByText('Aún no tiene subcategorías.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /\+ Agregar subcategoría/i }));
@@ -493,5 +505,158 @@ describe('Subcategorías (HU-4.3)', () => {
         'Ya tienes una subcategoría con ese nombre en esta categoría. Elige otro nombre.',
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Editar y eliminar categorías (HU-4.4)', () => {
+  beforeEach(() => {
+    clearAuthSessionState();
+    clearAuthApiCache();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    clearAuthSessionState();
+    clearAuthApiCache();
+    vi.restoreAllMocks();
+  });
+
+  it('edita una categoría enviando PATCH sin selector de tipo y actualiza la lista', async () => {
+    const user = userEvent.setup();
+    let expenseCategories = [...EXPENSE_FIXTURES];
+    let patchedPayload: unknown = null;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/categories?type=EXPENSE') {
+        return new Response(JSON.stringify(expenseCategories), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories/1' && init?.method === 'PATCH') {
+        expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+        patchedPayload = JSON.parse(String(init.body));
+        const updated: CategoryItem = {
+          ...EXPENSE_FIXTURES[0]!,
+          name: 'Alimentación',
+          color: '#D97706',
+          icon: 'coffee',
+        };
+        expenseCategories = expenseCategories.map((c) => (c.id === 1 ? updated : c));
+        return new Response(JSON.stringify(updated), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    renderCategoriesPage();
+    expect(await screen.findByText('Comida')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Editar Comida' }));
+
+    const formSection = screen.getByRole('region', { name: 'Editar categoría' });
+    expect(within(formSection).queryByRole('button', { name: 'Gasto' })).not.toBeInTheDocument();
+    const nameInput = within(formSection).getByLabelText('Nombre de la categoría');
+    expect(nameInput).toHaveValue('Comida');
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Alimentación');
+    await user.click(within(formSection).getByRole('button', { name: 'Color Ámbar' }));
+    await user.click(within(formSection).getByRole('button', { name: 'Ícono Café' }));
+    await user.click(within(formSection).getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => {
+      expect(patchedPayload).toEqual({
+        name: 'Alimentación',
+        color: '#D97706',
+        icon: 'coffee',
+      });
+    });
+
+    expect(await screen.findByText('Alimentación')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Editar categoría' })).not.toBeInTheDocument();
+  });
+
+  it('elimina una categoría sin movimientos directamente y exige reasignación cuando tiene movimientos', async () => {
+    const user = userEvent.setup();
+    let expenseCategories: CategoryItem[] = [
+      {
+        ...EXPENSE_FIXTURES[0]!,
+        transactionCount: 3,
+        children: [
+          {
+            id: 11,
+            name: 'Mercado',
+            type: 'EXPENSE',
+            color: '#F97316',
+            icon: 'shopping-bag',
+            parentId: 1,
+            isDefault: false,
+            transactionCount: 1,
+            children: [],
+          },
+        ],
+      },
+      ...EXPENSE_FIXTURES.slice(1),
+    ];
+    const deleteUrls: string[] = [];
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/categories?type=EXPENSE') {
+        return new Response(JSON.stringify(expenseCategories), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/categories/') && init?.method === 'DELETE') {
+        deleteUrls.push(url);
+        if (url === '/api/v1/categories/2') {
+          expenseCategories = expenseCategories.filter((c) => c.id !== 2);
+        } else if (url === '/api/v1/categories/1?reassignTo=3') {
+          expenseCategories = expenseCategories.filter((c) => c.id !== 1);
+        }
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${url}`);
+    });
+
+    renderCategoriesPage();
+    expect(await screen.findByText('Transporte')).toBeInTheDocument();
+
+    // Sin movimientos: elimina directamente sin selector
+    await user.click(screen.getByRole('button', { name: 'Eliminar Transporte' }));
+    const simpleDialog = screen.getByRole('dialog');
+    expect(within(simpleDialog).queryByLabelText('Categoría destino')).not.toBeInTheDocument();
+    await user.click(within(simpleDialog).getByRole('button', { name: 'Eliminar categoría' }));
+
+    await waitFor(() => {
+      expect(deleteUrls).toContain('/api/v1/categories/2');
+    });
+    expect(screen.queryByText('Transporte')).not.toBeInTheDocument();
+
+    // Con movimientos: muestra conteo afectado y selector excluyendo la propia categoría e hijas
+    await user.click(screen.getByRole('button', { name: 'Eliminar Comida' }));
+    const reassignDialog = screen.getByRole('dialog');
+    expect(within(reassignDialog).getByText(/3 movimientos asociados/i)).toBeInTheDocument();
+
+    const targetSelect = within(reassignDialog).getByLabelText('Categoría destino');
+    expect(within(targetSelect).getByRole('option', { name: 'Otros' })).toBeInTheDocument();
+    expect(within(targetSelect).queryByRole('option', { name: 'Comida' })).not.toBeInTheDocument();
+    expect(
+      within(targetSelect).queryByRole('option', { name: /Mercado/i }),
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(targetSelect, '3');
+    await user.click(
+      within(reassignDialog).getByRole('button', { name: 'Reasignar y eliminar' }),
+    );
+
+    await waitFor(() => {
+      expect(deleteUrls).toContain('/api/v1/categories/1?reassignTo=3');
+    });
+    expect(screen.queryByText('Comida')).not.toBeInTheDocument();
   });
 });

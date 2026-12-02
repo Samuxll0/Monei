@@ -934,9 +934,9 @@
                   "  pm.response.to.have.status(200);",
                   "});",
                   "const body = pm.response.json();",
-                  "pm.test('Devuelve categorías anidadas con color, ícono, isDefault y children', function () {",
+                  "pm.test('Devuelve categorías anidadas con color, ícono, isDefault, transactionCount y children', function () {",
                   "  pm.expect(body).to.be.an('array').that.is.not.empty;",
-                  "  pm.expect(body[0]).to.include.all.keys('id', 'name', 'type', 'color', 'icon', 'parentId', 'isDefault', 'children');",
+                  "  pm.expect(body[0]).to.include.all.keys('id', 'name', 'type', 'color', 'icon', 'parentId', 'isDefault', 'transactionCount', 'children');",
                   "  pm.expect(body[0].children).to.be.an('array');",
                   "});"
                 ]
@@ -1112,6 +1112,127 @@
               ]
             },
             "description": "Crea una subcategoría bajo parentId (reemplaza parentId por un id real de categoría raíz del usuario); hereda el type del padre."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-4.4 - PATCH /api/v1/categories/{id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve categoría actualizada sin alterar tipo', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'name', 'type', 'color', 'icon', 'parentId', 'isDefault', 'transactionCount', 'children');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Café y snacks\",\n  \"color\": \"#D97706\",\n  \"icon\": \"coffee\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "1"
+              ]
+            },
+            "description": "Edita nombre, color o ícono de una categoría o subcategoría del usuario autenticado (reemplaza el id por uno real)."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-4.4 - DELETE /api/v1/categories/{id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categories/1?reassignTo=6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categories",
+                "1"
+              ],
+              "query": [
+                {
+                  "key": "reassignTo",
+                  "value": "6"
+                }
+              ]
+            },
+            "description": "Elimina una categoría (y sus subcategorías) reasignando sus movimientos hacia reassignTo (omite reassignTo si no tiene movimientos)."
           },
           "response": []
         }

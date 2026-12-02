@@ -126,4 +126,10 @@ public class Category {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public void updateDetails(String name, String color, String icon) {
+        this.name = name;
+        this.color = color;
+        this.icon = icon;
+    }
 }

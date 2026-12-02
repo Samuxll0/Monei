@@ -15,13 +15,21 @@ public record CategoryResponse(
         String icon,
         Long parentId,
         boolean isDefault,
+        long transactionCount,
         List<CategoryResponse> children) {
 
     public static CategoryResponse from(Category category) {
-        return from(category, List.of());
+        return from(category, 0L, List.of());
     }
 
-    public static CategoryResponse from(Category category, List<CategoryResponse> children) {
+    public static CategoryResponse from(Category category, long transactionCount) {
+        return from(category, transactionCount, List.of());
+    }
+
+    public static CategoryResponse from(
+            Category category,
+            long transactionCount,
+            List<CategoryResponse> children) {
         return new CategoryResponse(
                 category.getId(),
                 category.getName(),
@@ -30,6 +38,7 @@ public record CategoryResponse(
                 category.getIcon(),
                 category.getParentId(),
                 category.isDefault(),
+                transactionCount,
                 children == null ? List.of() : List.copyOf(children));
     }
 }

@@ -14,6 +14,10 @@ import { createCategorySchema, type CreateCategoryFormValues } from './categoryS
 interface CategoryFormProps {
   defaultType: CategoryType;
   parentCategory?: Pick<CategoryItem, 'id' | 'name' | 'type' | 'color' | 'icon'> | null;
+  editingCategory?: Pick<
+    CategoryItem,
+    'id' | 'name' | 'type' | 'color' | 'icon' | 'parentId'
+  > | null;
   onSubmitCategory: (payload: CreateCategoryPayload) => Promise<void>;
   onCancel: () => void;
   serverError: string | null;
@@ -28,15 +32,22 @@ const CATEGORY_TYPE_OPTIONS: ReadonlyArray<{ value: CategoryType; label: string 
 export function CategoryForm({
   defaultType,
   parentCategory = null,
+  editingCategory = null,
   onSubmitCategory,
   onCancel,
   serverError,
   isSubmitting,
 }: CategoryFormProps) {
-  const isSubcategory = parentCategory !== null;
-  const fallbackColor = parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316';
-  const fallbackIcon = parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee';
-  const initialType = parentCategory?.type ?? defaultType;
+  const isEdit = editingCategory !== null;
+  const isSubcategory = !isEdit && parentCategory !== null;
+  const hideTypeSelector = isEdit || isSubcategory;
+
+  const fallbackName = editingCategory?.name ?? '';
+  const fallbackType = editingCategory?.type ?? parentCategory?.type ?? defaultType;
+  const fallbackColor =
+    editingCategory?.color ?? parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316';
+  const fallbackIcon =
+    editingCategory?.icon ?? parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee';
 
   const {
     register,
@@ -48,8 +59,8 @@ export function CategoryForm({
   } = useForm<CreateCategoryFormValues>({
     resolver: zodResolver(createCategorySchema),
     defaultValues: {
-      name: '',
-      type: initialType,
+      name: fallbackName,
+      type: fallbackType,
       color: fallbackColor,
       icon: fallbackIcon,
     },
@@ -57,12 +68,17 @@ export function CategoryForm({
 
   useEffect(() => {
     reset({
-      name: '',
-      type: parentCategory?.type ?? defaultType,
-      color: parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316',
-      icon: parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee',
+      name: editingCategory?.name ?? '',
+      type: editingCategory?.type ?? parentCategory?.type ?? defaultType,
+      color:
+        editingCategory?.color ??
+        parentCategory?.color ??
+        CATEGORY_COLORS[0]?.value ??
+        '#F97316',
+      icon:
+        editingCategory?.icon ?? parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee',
     });
-  }, [defaultType, parentCategory, reset]);
+  }, [defaultType, editingCategory, parentCategory, reset]);
 
   const watchedName = watch('name');
   const selectedType = watch('type');
@@ -71,7 +87,13 @@ export function CategoryForm({
 
   const onValidSubmit = async (values: CreateCategoryFormValues) => {
     try {
-      if (parentCategory) {
+      if (editingCategory) {
+        await onSubmitCategory({
+          name: values.name.trim(),
+          color: values.color,
+          icon: values.icon,
+        });
+      } else if (parentCategory) {
         await onSubmitCategory({
           name: values.name.trim(),
           color: values.color,
@@ -86,31 +108,49 @@ export function CategoryForm({
           icon: values.icon,
         });
       }
-      reset({
-        name: '',
-        type: parentCategory?.type ?? values.type,
-        color: parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316',
-        icon: parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee',
-      });
+      if (!editingCategory) {
+        reset({
+          name: '',
+          type: parentCategory?.type ?? values.type,
+          color: parentCategory?.color ?? CATEGORY_COLORS[0]?.value ?? '#F97316',
+          icon: parentCategory?.icon ?? CATEGORY_ICONS[8]?.value ?? 'coffee',
+        });
+      }
     } catch {
       // El estado de error de servidor se gestiona y muestra en serverError.
     }
   };
 
+  const regionLabel = isEdit
+    ? editingCategory.parentId !== null
+      ? 'Editar subcategoría'
+      : 'Editar categoría'
+    : isSubcategory
+      ? 'Crear subcategoría'
+      : 'Crear categoría';
+
+  const title = isEdit
+    ? editingCategory.parentId !== null
+      ? 'Editar subcategoría'
+      : 'Editar categoría'
+    : isSubcategory
+      ? 'Nueva subcategoría'
+      : 'Nueva categoría';
+
   return (
     <section
-      aria-label={isSubcategory ? 'Crear subcategoría' : 'Crear categoría'}
+      aria-label={regionLabel}
       className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
-            {isSubcategory ? 'Nueva subcategoría' : 'Nueva categoría'}
-          </h2>
+          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
           <p className="text-sm text-slate-600">
-            {isSubcategory
-              ? `Dentro de ${parentCategory.name} (${parentCategory.type === 'EXPENSE' ? 'Gasto' : 'Ingreso'}). Hereda el tipo de su categoría padre.`
-              : 'Elige nombre, tipo, color e ícono para reconocerla al instante.'}
+            {isEdit
+              ? 'Actualiza nombre, color o ícono sin alterar tus movimientos.'
+              : isSubcategory
+                ? `Dentro de ${parentCategory.name} (${parentCategory.type === 'EXPENSE' ? 'Gasto' : 'Ingreso'}). Hereda el tipo de su categoría padre.`
+                : 'Elige nombre, tipo, color e ícono para reconocerla al instante.'}
           </p>
         </div>
         <button
@@ -158,7 +198,9 @@ export function CategoryForm({
       >
         <div className="space-y-1.5">
           <label htmlFor="category-name" className="block text-sm font-medium text-slate-800">
-            {isSubcategory ? 'Nombre de la subcategoría' : 'Nombre de la categoría'}
+            {isSubcategory || (isEdit && editingCategory.parentId !== null)
+              ? 'Nombre de la subcategoría'
+              : 'Nombre de la categoría'}
           </label>
           <input
             id="category-name"
@@ -178,7 +220,7 @@ export function CategoryForm({
           ) : null}
         </div>
 
-        {!isSubcategory ? (
+        {!hideTypeSelector ? (
           <fieldset className="space-y-2">
             <legend className="block text-sm font-medium text-slate-800">Tipo de categoría</legend>
             <div className="grid grid-cols-2 gap-3">
@@ -305,9 +347,11 @@ export function CategoryForm({
         >
           {isSubmitting
             ? 'Guardando…'
-            : isSubcategory
-              ? 'Guardar subcategoría'
-              : 'Guardar categoría'}
+            : isEdit
+              ? 'Guardar cambios'
+              : isSubcategory
+                ? 'Guardar subcategoría'
+                : 'Guardar categoría'}
         </button>
       </form>
     </section>
