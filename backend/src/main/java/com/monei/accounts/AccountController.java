@@ -1,14 +1,17 @@
 package com.monei.accounts;
 
 import com.monei.accounts.dto.AccountResponse;
+import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.accounts.dto.CreateAccountRequest;
 import com.monei.auth.CurrentUserProvider;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -24,6 +27,13 @@ public class AccountController {
     public AccountController(AccountService accountService, CurrentUserProvider currentUserProvider) {
         this.accountService = accountService;
         this.currentUserProvider = currentUserProvider;
+    }
+
+    @GetMapping
+    public ResponseEntity<AccountsListResponse> listAccounts(
+            @RequestParam(name = "includeArchived", defaultValue = "false") boolean includeArchived) {
+        Long userId = currentUserProvider.requireUserId();
+        return ResponseEntity.ok(accountService.listAccounts(userId, includeArchived));
     }
 
     @PostMapping

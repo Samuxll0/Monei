@@ -1,6 +1,9 @@
 package com.monei.accounts;
 
 import com.monei.accounts.dto.AccountResponse;
+import com.monei.accounts.dto.AccountSummaryResponse;
+import com.monei.accounts.dto.AccountWithBalanceResponse;
+import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.accounts.dto.CreateAccountRequest;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
@@ -9,6 +12,7 @@ import com.monei.users.UserStatus;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,11 +27,41 @@ public class AccountService {
     private static final BigDecimal MAX_INITIAL_BALANCE = new BigDecimal("99999999999999999.99");
 
     private final AccountRepository accountRepository;
+    private final AccountBalanceService accountBalanceService;
     private final UserRepository userRepository;
 
-    public AccountService(AccountRepository accountRepository, UserRepository userRepository) {
+    public AccountService(
+            AccountRepository accountRepository,
+            AccountBalanceService accountBalanceService,
+            UserRepository userRepository) {
         this.accountRepository = accountRepository;
+        this.accountBalanceService = accountBalanceService;
         this.userRepository = userRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public AccountsListResponse listAccounts(Long userId, boolean includeArchived) {
+        verifyActiveUser(userId);
+
+        List<Account> accounts = includeArchived
+                ? accountRepository.findAllByUserIdOrdered(userId)
+                : accountRepository.findActiveByUserIdOrdered(userId);
+
+        Map<Long, BigDecimal> balancesByAccountId =
+                accountBalanceService.calculateBalancesByAccountId(userId, accounts);
+
+        List<AccountWithBalanceResponse> accountResponses = accounts.stream()
+                .map(account -> AccountWithBalanceResponse.from(
+                        account,
+                        balancesByAccountId.get(account.getId())))
+                .toList();
+
+        AccountSummaryResponse summary = accountBalanceService.calculateSummary(
+                accounts,
+                balancesByAccountId,
+                Currency.COP);
+
+        return new AccountsListResponse(accountResponses, summary);
     }
 
     @Transactional

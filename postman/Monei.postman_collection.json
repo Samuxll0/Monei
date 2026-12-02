@@ -684,6 +684,68 @@
             "description": "Crea una cuenta financiera (CASH, BANK, DIGITAL_WALLET o CARD) para el usuario autenticado."
           },
           "response": []
+        },
+        {
+          "name": "HU-3.2 - GET /api/v1/accounts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve accounts con balance y summary con totalBalance', function () {",
+                  "  pm.expect(body.accounts).to.be.an('array');",
+                  "  pm.expect(body.summary).to.include.all.keys('totalBalance', 'currency', 'hasMultipleCurrencies', 'warning');",
+                  "  if (body.accounts.length > 0) {",
+                  "    pm.expect(body.accounts[0]).to.have.property('balance');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/accounts?includeArchived=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "accounts"
+              ],
+              "query": [
+                {
+                  "key": "includeArchived",
+                  "value": "false"
+                }
+              ]
+            },
+            "description": "Lista las cuentas del usuario autenticado con su saldo calculado y el resumen total de activas."
+          },
+          "response": []
         }
       ]
     }

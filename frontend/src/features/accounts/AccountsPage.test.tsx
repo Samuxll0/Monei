@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +7,7 @@ import { clearAuthSessionState } from '../../shared/api/httpClient';
 import { clearAuthApiCache } from '../auth/authApi';
 import { AuthProvider } from '../auth/AuthContext';
 import { RutaProtegida } from '../auth/RutaProtegida';
+import { type AccountsListResponse, type AccountWithBalance } from './accountsApi';
 import { AccountsPage } from './AccountsPage';
 
 function renderAccountsPage() {
@@ -28,6 +29,18 @@ function renderAccountsPage() {
       </AuthProvider>
     </QueryClientProvider>,
   );
+}
+
+function emptyAccountsResponse(): AccountsListResponse {
+  return {
+    accounts: [],
+    summary: {
+      totalBalance: 0,
+      currency: 'COP',
+      hasMultipleCurrencies: false,
+      warning: null,
+    },
+  };
 }
 
 function mockAuthenticatedUserFetch(
@@ -55,11 +68,17 @@ function mockAuthenticatedUserFetch(
     if (customHandler) {
       return customHandler(url, init);
     }
+    if (url === '/api/v1/accounts' && (init?.method ?? 'GET') === 'GET') {
+      return new Response(JSON.stringify(emptyAccountsResponse()), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
     throw new Error(`Unexpected fetch: ${init?.method ?? 'GET'} ${url}`);
   });
 }
 
-describe('Crear cuenta (HU-3.1)', () => {
+describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
   beforeEach(() => {
     clearAuthSessionState();
     clearAuthApiCache();
@@ -71,6 +90,106 @@ describe('Crear cuenta (HU-3.1)', () => {
     clearAuthSessionState();
     clearAuthApiCache();
     vi.restoreAllMocks();
+  });
+
+  it('muestra estado de carga y estado de error con botón Reintentar en GET /api/v1/accounts', async () => {
+    const user = userEvent.setup();
+    let resolveGet!: (value: Response) => void;
+    let getAttempts = 0;
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/accounts' && (init?.method ?? 'GET') === 'GET') {
+        getAttempts += 1;
+        if (getAttempts === 1) {
+          return new Promise<Response>((resolve) => {
+            resolveGet = resolve;
+          });
+        }
+        return new Response(JSON.stringify(emptyAccountsResponse()), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderAccountsPage();
+
+    expect(await screen.findByText('Cargando tus cuentas…')).toBeInTheDocument();
+
+    resolveGet(new Response('Error interno', { status: 500 }));
+
+    expect(await screen.findByText('No pudimos cargar tus cuentas')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(
+      await screen.findByText('Crea tu primera cuenta para empezar'),
+    ).toBeInTheDocument();
+  });
+
+  it('muestra la tarjeta de saldo total de la API sin sumar en frontend, distingue saldos negativos y avisa en multimoneda', async () => {
+    mockAuthenticatedUserFetch(async (url, init) => {
+      if (url === '/api/v1/accounts' && (init?.method ?? 'GET') === 'GET') {
+        // El summary.totalBalance viene fijado por el backend (999000.00 distinto a la suma simple),
+        // garantizando que el frontend muestra lo entregado por la API sin sumar en JavaScript.
+        const response: AccountsListResponse = {
+          accounts: [
+            {
+              id: 1,
+              name: 'Efectivo',
+              type: 'CASH',
+              currency: 'COP',
+              initialBalance: 100000,
+              balance: 100000,
+              archived: false,
+              isDefault: true,
+              createdAt: '2026-12-02T00:00:00Z',
+              updatedAt: '2026-12-02T00:00:00Z',
+            },
+            {
+              id: 2,
+              name: 'Tarjeta Visa',
+              type: 'CARD',
+              currency: 'COP',
+              initialBalance: -25000,
+              balance: -25000,
+              archived: false,
+              isDefault: false,
+              createdAt: '2026-12-02T00:01:00Z',
+              updatedAt: '2026-12-02T00:01:00Z',
+            },
+          ],
+          summary: {
+            totalBalance: 999000,
+            currency: 'COP',
+            hasMultipleCurrencies: true,
+            warning:
+              'El total incluye solo cuentas en COP. Tienes cuentas en otras monedas que no se suman sin conversión.',
+          },
+        };
+        return new Response(JSON.stringify(response), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderAccountsPage();
+
+    const summaryCard = await screen.findByRole('region', { name: 'Saldo total' });
+    expect(within(summaryCard).getByText(/999\.000,00/)).toBeInTheDocument();
+    expect(
+      within(summaryCard).getByText(/El total incluye solo cuentas en COP/i),
+    ).toBeInTheDocument();
+
+    const accountsList = screen.getByRole('region', { name: 'Listado de cuentas' });
+    expect(within(accountsList).getByText('Efectivo')).toBeInTheDocument();
+    expect(within(accountsList).getByText('Predeterminada')).toBeInTheDocument();
+
+    const negativeAmount = within(accountsList).getByText(/-.*25\.000,00/);
+    expect(negativeAmount).toHaveClass('text-red-700');
+    expect(within(accountsList).getByText('Saldo negativo')).toBeInTheDocument();
   });
 
   it('muestra estado vacío, abre el formulario con los 4 tipos, inputMode decimal y sin selector de moneda', async () => {
@@ -101,27 +220,47 @@ describe('Crear cuenta (HU-3.1)', () => {
 
   it('valida nombre obligatorio, solo espacios, >50 caracteres y formato/reglas de saldo inicial', async () => {
     const user = userEvent.setup();
+    const accountsStore: AccountWithBalance[] = [];
+
     const fetchSpy = mockAuthenticatedUserFetch(async (url, init) => {
-      if (url === '/api/v1/accounts' && init?.method === 'POST') {
-        const body = JSON.parse(String(init.body)) as {
-          name: string;
-          type: string;
-          initialBalance: string;
-        };
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
         return new Response(
           JSON.stringify({
-            id: 10,
-            name: body.name,
-            type: body.type,
-            currency: 'COP',
-            initialBalance: Number(body.initialBalance),
-            archived: false,
-            isDefault: true,
-            createdAt: '2026-12-02T00:00:00Z',
-            updatedAt: '2026-12-02T00:00:00Z',
+            accounts: accountsStore,
+            summary: {
+              totalBalance: accountsStore.reduce((acc, item) => acc + item.balance, 0),
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
           }),
-          { status: 201, headers: { 'Content-Type': 'application/json' } },
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
+      }
+      if (url === '/api/v1/accounts' && method === 'POST') {
+        const body = JSON.parse(String(init?.body)) as {
+          name: string;
+          type: 'CASH' | 'BANK' | 'DIGITAL_WALLET' | 'CARD';
+          initialBalance: string;
+        };
+        const created: AccountWithBalance = {
+          id: 10,
+          name: body.name,
+          type: body.type,
+          currency: 'COP',
+          initialBalance: Number(body.initialBalance),
+          balance: Number(body.initialBalance),
+          archived: false,
+          isDefault: accountsStore.length === 0,
+          createdAt: '2026-12-02T00:00:00Z',
+          updatedAt: '2026-12-02T00:00:00Z',
+        };
+        accountsStore.push(created);
+        return new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
@@ -133,16 +272,13 @@ describe('Crear cuenta (HU-3.1)', () => {
     const balanceInput = screen.getByLabelText('Saldo inicial (COP)');
     const submitButton = screen.getByRole('button', { name: 'Guardar cuenta' });
 
-    // Nombre vacío
     await user.click(submitButton);
     expect(await screen.findByText('Ingresa un nombre para la cuenta.')).toBeInTheDocument();
 
-    // Solo espacios
     await user.type(nameInput, '   ');
     await user.click(submitButton);
     expect(await screen.findByText('Ingresa un nombre para la cuenta.')).toBeInTheDocument();
 
-    // Más de 50 caracteres
     await user.clear(nameInput);
     await user.type(nameInput, 'a'.repeat(51));
     await user.click(submitButton);
@@ -150,7 +286,6 @@ describe('Crear cuenta (HU-3.1)', () => {
       await screen.findByText('El nombre no puede superar los 50 caracteres.'),
     ).toBeInTheDocument();
 
-    // Letras y notación científica en saldo
     await user.clear(nameInput);
     await user.type(nameInput, 'Mi Tarjeta');
     await user.type(balanceInput, 'abc');
@@ -166,7 +301,6 @@ describe('Crear cuenta (HU-3.1)', () => {
       await screen.findByText(/Ingresa un monto válido con máximo dos decimales/i),
     ).toBeInTheDocument();
 
-    // Más de dos decimales
     await user.clear(balanceInput);
     await user.type(balanceInput, '100.123');
     await user.click(submitButton);
@@ -174,7 +308,6 @@ describe('Crear cuenta (HU-3.1)', () => {
       await screen.findByText(/Ingresa un monto válido con máximo dos decimales/i),
     ).toBeInTheDocument();
 
-    // Negativo en cuenta no-tarjeta
     await user.clear(balanceInput);
     await user.type(balanceInput, '-5000');
     await user.click(submitButton);
@@ -182,12 +315,12 @@ describe('Crear cuenta (HU-3.1)', () => {
       await screen.findByText('Solo las cuentas de tipo tarjeta permiten saldo inicial negativo.'),
     ).toBeInTheDocument();
 
-    // Ninguna petición POST enviada hasta aquí
     expect(
-      fetchSpy.mock.calls.filter(([reqUrl]) => reqUrl === '/api/v1/accounts'),
+      fetchSpy.mock.calls.filter(
+        ([reqUrl, reqInit]) => reqUrl === '/api/v1/accounts' && reqInit?.method === 'POST',
+      ),
     ).toHaveLength(0);
 
-    // Negativo válido al cambiar a Tarjeta
     await user.click(screen.getByRole('button', { name: /Tarjeta/i }));
     await user.click(submitButton);
 
@@ -196,33 +329,58 @@ describe('Crear cuenta (HU-3.1)', () => {
     expect(screen.getByText('Predeterminada')).toBeInTheDocument();
   });
 
-  it('muestra estado de carga, agrega la cuenta a la lista y marca solo la primera como predeterminada', async () => {
+  it('muestra estado de carga al crear, actualiza lista y saldo total desde GET /api/v1/accounts', async () => {
     const user = userEvent.setup();
     let resolveCreate!: (value: Response) => void;
-    let callCount = 0;
+    const accountsStore: AccountWithBalance[] = [];
 
     mockAuthenticatedUserFetch(async (url, init) => {
-      if (url === '/api/v1/accounts' && init?.method === 'POST') {
-        callCount += 1;
-        if (callCount === 1) {
-          return new Promise<Response>((resolve) => {
-            resolveCreate = resolve;
-          });
-        }
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
         return new Response(
           JSON.stringify({
-            id: 2,
-            name: 'Nequi',
-            type: 'DIGITAL_WALLET',
-            currency: 'COP',
-            initialBalance: 80000,
-            archived: false,
-            isDefault: false,
-            createdAt: '2026-12-02T00:01:00Z',
-            updatedAt: '2026-12-02T00:01:00Z',
+            accounts: accountsStore,
+            summary: {
+              totalBalance: accountsStore.reduce((acc, item) => acc + item.balance, 0),
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
           }),
-          { status: 201, headers: { 'Content-Type': 'application/json' } },
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
+      }
+      if (url === '/api/v1/accounts' && method === 'POST') {
+        const body = JSON.parse(String(init?.body)) as {
+          name: string;
+          type: 'CASH' | 'BANK' | 'DIGITAL_WALLET' | 'CARD';
+          initialBalance: string;
+        };
+        const created: AccountWithBalance = {
+          id: accountsStore.length + 1,
+          name: body.name,
+          type: body.type,
+          currency: 'COP',
+          initialBalance: Number(body.initialBalance),
+          balance: Number(body.initialBalance),
+          archived: false,
+          isDefault: accountsStore.length === 0,
+          createdAt: '2026-12-02T00:00:00Z',
+          updatedAt: '2026-12-02T00:00:00Z',
+        };
+        if (accountsStore.length === 0) {
+          return new Promise<Response>((resolve) => {
+            resolveCreate = (response) => {
+              accountsStore.push(created);
+              resolve(response);
+            };
+          });
+        }
+        accountsStore.push(created);
+        return new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
@@ -257,11 +415,11 @@ describe('Crear cuenta (HU-3.1)', () => {
     expect(
       await screen.findByText('Cuenta «Efectivo» creada correctamente.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Efectivo')).toBeInTheDocument();
-    expect(screen.getByText('Predeterminada')).toBeInTheDocument();
-    expect(screen.getByText(/50\.000,50/)).toBeInTheDocument();
+    const listRegion = screen.getByRole('region', { name: 'Listado de cuentas' });
+    expect(within(listRegion).getByText('Efectivo')).toBeInTheDocument();
+    expect(within(listRegion).getByText('Predeterminada')).toBeInTheDocument();
+    expect(within(listRegion).getByText(/50\.000,50/)).toBeInTheDocument();
 
-    // Segunda cuenta no queda predeterminada
     await user.click(screen.getByRole('button', { name: 'Nueva cuenta' }));
     await user.type(screen.getByLabelText('Nombre de la cuenta'), 'Nequi');
     await user.click(screen.getByRole('button', { name: /Billetera digital/i }));
@@ -270,15 +428,24 @@ describe('Crear cuenta (HU-3.1)', () => {
 
     expect(await screen.findByText('Nequi')).toBeInTheDocument();
     expect(screen.getAllByText('Predeterminada')).toHaveLength(1);
-    expect(screen.getByText('2 cuentas creadas')).toBeInTheDocument();
+    expect(screen.getByText('2 cuentas activas')).toBeInTheDocument();
+    const summaryCard = screen.getByRole('region', { name: 'Saldo total' });
+    expect(within(summaryCard).getByText(/130\.000,50/)).toBeInTheDocument();
   });
 
-  it('muestra errores claros ante nombre duplicado (409) y fallo de red', async () => {
+  it('muestra errores claros ante nombre duplicado (409) y fallo de red al crear', async () => {
     const user = userEvent.setup();
     let attempt = 0;
 
     mockAuthenticatedUserFetch(async (url, init) => {
-      if (url === '/api/v1/accounts' && init?.method === 'POST') {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(JSON.stringify(emptyAccountsResponse()), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/accounts' && method === 'POST') {
         attempt += 1;
         if (attempt === 1) {
           return new Response(

@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.monei.AbstractTwoUserIntegrationTest;
 import com.monei.accounts.dto.AccountResponse;
+import com.monei.accounts.dto.AccountWithBalanceResponse;
+import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiErrorResponse;
 import java.math.BigDecimal;
@@ -14,11 +16,13 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -250,6 +254,138 @@ class AccountIT extends AbstractTwoUserIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().code()).isEqualTo("UNAUTHORIZED");
+    }
+
+    @Test
+    void listsActiveAccountsWithBalancesAndTotalExcludingArchivedByDefault() {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        postJson(
+                userA.accessToken(),
+                """
+                {"name":"Efectivo","type":"CASH","initialBalance":100000.10}
+                """,
+                AccountResponse.class);
+        postJson(
+                userA.accessToken(),
+                """
+                {"name":"Banco","type":"BANK","initialBalance":50000.20}
+                """,
+                AccountResponse.class);
+        postJson(
+                userA.accessToken(),
+                """
+                {"name":"Tarjeta","type":"CARD","initialBalance":-20000.00}
+                """,
+                AccountResponse.class);
+        AccountResponse archivedAccount = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Cuenta Vieja","type":"BANK","initialBalance":999999.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        assertThat(archivedAccount).isNotNull();
+        jdbcTemplate.update("UPDATE accounts SET archived = TRUE WHERE id = ?", archivedAccount.id());
+
+        ResponseEntity<AccountsListResponse> activeList = getAccounts(userA.accessToken(), "/api/v1/accounts");
+        assertThat(activeList.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(activeList.getBody()).isNotNull();
+        assertThat(activeList.getBody().accounts())
+                .extracting(AccountWithBalanceResponse::name)
+                .containsExactly("Efectivo", "Banco", "Tarjeta");
+        assertThat(activeList.getBody().accounts())
+                .extracting(AccountWithBalanceResponse::balance)
+                .containsExactly(
+                        new BigDecimal("100000.10"),
+                        new BigDecimal("50000.20"),
+                        new BigDecimal("-20000.00"));
+        assertThat(activeList.getBody().summary().totalBalance()).isEqualByComparingTo("130000.30");
+        assertThat(activeList.getBody().summary().currency()).isEqualTo(Currency.COP);
+        assertThat(activeList.getBody().summary().hasMultipleCurrencies()).isFalse();
+        assertThat(activeList.getBody().summary().warning()).isNull();
+
+        ResponseEntity<AccountsListResponse> withArchived =
+                getAccounts(userA.accessToken(), "/api/v1/accounts?includeArchived=true");
+        assertThat(withArchived.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(withArchived.getBody()).isNotNull();
+        assertThat(withArchived.getBody().accounts())
+                .extracting(AccountWithBalanceResponse::name)
+                .containsExactly("Efectivo", "Banco", "Tarjeta", "Cuenta Vieja");
+        assertThat(withArchived.getBody().summary().totalBalance()).isEqualByComparingTo("130000.30");
+    }
+
+    @Test
+    void listAccountsWithMultipleCurrenciesSumsOnlyMainCurrencyAndReturnsWarning() {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        postJson(
+                userA.accessToken(),
+                """
+                {"name":"Efectivo COP","type":"CASH","initialBalance":100000.00,"currency":"COP"}
+                """,
+                AccountResponse.class);
+        postJson(
+                userA.accessToken(),
+                """
+                {"name":"Cuenta USD","type":"BANK","initialBalance":50.00,"currency":"USD"}
+                """,
+                AccountResponse.class);
+
+        ResponseEntity<AccountsListResponse> response = getAccounts(userA.accessToken(), "/api/v1/accounts");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().accounts()).hasSize(2);
+        assertThat(response.getBody().summary().totalBalance()).isEqualByComparingTo("100000.00");
+        assertThat(response.getBody().summary().currency()).isEqualTo(Currency.COP);
+        assertThat(response.getBody().summary().hasMultipleCurrencies()).isTrue();
+        assertThat(response.getBody().summary().warning()).isNotBlank();
+    }
+
+    @Test
+    void twoUsersCannotSeeEachOthersAccountsOrTotals() {
+        TestUserSession userA = createAuthenticatedUser("Usuario Uno", "uno@mail.com", "ClaveUno123");
+        TestUserSession userB = createAuthenticatedUser("Usuario Dos", "dos@mail.com", "ClaveDos123");
+
+        postJson(
+                userA.accessToken(),
+                """
+                {"name":"Cuenta Privada Uno","type":"BANK","initialBalance":750000.00}
+                """,
+                AccountResponse.class);
+
+        ResponseEntity<AccountsListResponse> responseB = getAccounts(userB.accessToken(), "/api/v1/accounts");
+        assertThat(responseB.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(responseB.getBody()).isNotNull();
+        assertThat(responseB.getBody().accounts()).isEmpty();
+        assertThat(responseB.getBody().summary().totalBalance()).isEqualByComparingTo("0.00");
+
+        ResponseEntity<AccountsListResponse> responseBArchived =
+                getAccounts(userB.accessToken(), "/api/v1/accounts?includeArchived=true");
+        assertThat(responseBArchived.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(responseBArchived.getBody()).isNotNull();
+        assertThat(responseBArchived.getBody().accounts()).isEmpty();
+        assertThat(responseBArchived.getBody().summary().totalBalance()).isEqualByComparingTo("0.00");
+
+        ResponseEntity<ApiErrorResponse> unauthenticated =
+                restTemplate.getForEntity("/api/v1/accounts", ApiErrorResponse.class);
+        assertThat(unauthenticated.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(unauthenticated.getBody()).isNotNull();
+        assertThat(unauthenticated.getBody().code()).isEqualTo("UNAUTHORIZED");
+    }
+
+    @Test
+    @Disabled("Se habilita en HU-5.1 al agregar columnas type y to_account_id en transactions")
+    void calculatesBalancesWithIncomesExpensesAndTransfers() {
+        // Preparada para HU-5.1: verificar saldo = inicial + ingresos - gastos + transf. entrantes - transf. salientes.
+    }
+
+    private ResponseEntity<AccountsListResponse> getAccounts(String accessToken, String url) {
+        return restTemplate.exchange(
+                url,
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(accessToken)),
+                AccountsListResponse.class);
     }
 
     private <T> ResponseEntity<T> postJson(String accessToken, String jsonBody, Class<T> responseType) {

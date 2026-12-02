@@ -16,13 +16,29 @@ export interface AccountItem {
   updatedAt: string;
 }
 
+export interface AccountWithBalance extends AccountItem {
+  balance: number;
+}
+
+export interface AccountSummary {
+  totalBalance: number;
+  currency: CurrencyCode;
+  hasMultipleCurrencies: boolean;
+  warning: string | null;
+}
+
+export interface AccountsListResponse {
+  accounts: AccountWithBalance[];
+  summary: AccountSummary;
+}
+
 export interface CreateAccountPayload {
   name: string;
   type: AccountType;
   initialBalance: string;
 }
 
-export const ACCOUNTS_SESSION_QUERY_KEY = ['accounts', 'session'] as const;
+export const ACCOUNTS_QUERY_KEY = ['accounts'] as const;
 
 export const ACCOUNT_TYPES: ReadonlyArray<{
   value: AccountType;
@@ -44,6 +60,11 @@ const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
 
 export function getAccountTypeLabel(type: AccountType): string {
   return ACCOUNT_TYPE_LABELS[type];
+}
+
+export async function listAccounts(includeArchived = false): Promise<AccountsListResponse> {
+  const path = includeArchived ? '/api/v1/accounts?includeArchived=true' : '/api/v1/accounts';
+  return apiFetch<AccountsListResponse>(path);
 }
 
 export async function createAccount(payload: CreateAccountPayload): Promise<AccountItem> {
