@@ -191,6 +191,9 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
           accountId: 20,
           accountName: 'Efectivo',
           accountBalance: 84499.5,
+          toAccountId: null,
+          toAccountName: null,
+          toAccountBalance: null,
           categoryId: 101,
           categoryName: 'Restaurantes',
           categoryColor: '#EA580C',
@@ -392,6 +395,9 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
           accountId: 20,
           accountName: 'Efectivo',
           accountBalance: 1350000.5,
+          toAccountId: null,
+          toAccountName: null,
+          toAccountBalance: null,
           categoryId: 2,
           categoryName: 'Salario',
           categoryColor: '#10B981',
@@ -431,7 +437,7 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
     await user.selectOptions(expenseSelect, '1');
     expect(expenseSelect.value).toBe('1');
 
-    expect(screen.getByRole('button', { name: 'Transferencia' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Transferencia' })).toBeEnabled();
 
     await user.click(screen.getByRole('button', { name: 'Ingreso' }));
 
@@ -469,5 +475,171 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
       return element?.tagName === 'P' && content.startsWith('+');
     });
     expect(amountText.className).toContain('text-emerald-700');
+  });
+
+  it('permite cambiar a Transferencia, oculta categoría, valida origen distinto de destino y muestra Cuenta A → Cuenta B en tono neutro', async () => {
+    const user = userEvent.setup();
+    const today = getTodayBogotaDate();
+    let capturedBody: Record<string, unknown> | null = null;
+    const savedTransactions: PagedTransactionsResponse['content'] = [];
+
+    mockAuthenticatedFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(JSON.stringify(ACCOUNTS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=EXPENSE' && method === 'GET') {
+        return new Response(JSON.stringify(EXPENSE_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/tags') && method === 'GET') {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/transactions' && method === 'POST') {
+        capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        const created = {
+          id: 120,
+          type: 'TRANSFER' as const,
+          accountId: 20,
+          accountName: 'Efectivo',
+          accountBalance: 50000,
+          toAccountId: 10,
+          toAccountName: 'Cuenta Banco',
+          toAccountBalance: 550000,
+          categoryId: null,
+          categoryName: null,
+          categoryColor: null,
+          categoryIcon: null,
+          amount: 50000,
+          currency: 'COP' as const,
+          occurredOn: today,
+          note: 'Depósito banco',
+          source: 'APP' as const,
+          tags: [],
+          createdAt: '2026-04-03T15:00:00Z',
+        };
+        savedTransactions.push(created);
+        return new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/transactions?') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            content: savedTransactions,
+            page: 0,
+            size: 20,
+            totalElements: savedTransactions.length,
+            hasNext: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAppAt('/movimientos/nuevo');
+
+    await screen.findByLabelText('Categoría de gasto');
+    await user.click(screen.getByRole('button', { name: 'Transferencia' }));
+
+    expect(screen.queryByLabelText('Categoría de gasto')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Categoría de ingreso')).not.toBeInTheDocument();
+
+    const originSelect = (await screen.findByLabelText('Desde')) as HTMLSelectElement;
+    const destSelect = screen.getByLabelText('Hacia') as HTMLSelectElement;
+    expect(originSelect.value).toBe('20');
+    expect(destSelect.value).toBe('10');
+
+    const submitButton = screen.getByRole('button', { name: 'Guardar transferencia' });
+    expect(submitButton.className).toContain('bg-slate-800');
+
+    await user.type(screen.getByLabelText('Monto a transferir'), '50000');
+    await user.selectOptions(destSelect, '20');
+    await user.click(submitButton);
+
+    expect(
+      await screen.findByText('La cuenta de origen y destino deben ser diferentes.'),
+    ).toBeInTheDocument();
+    expect(capturedBody).toBeNull();
+
+    await user.selectOptions(destSelect, '10');
+    await user.type(screen.getByLabelText('Nota (opcional)'), '  Depósito banco  ');
+    await user.click(submitButton);
+
+    await waitFor(() => {
+      expect(capturedBody).not.toBeNull();
+    });
+    expect(capturedBody).toEqual({
+      type: 'TRANSFER',
+      amount: '50000',
+      accountId: 20,
+      toAccountId: 10,
+      occurredOn: today,
+      note: 'Depósito banco',
+    });
+
+    expect(await screen.findByText('Transferencia guardada correctamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Efectivo → Cuenta Banco')).toBeInTheDocument();
+    const amountText = screen.getByText((content, element) => {
+      return element?.tagName === 'P' && content.includes('50.000');
+    });
+    expect(amountText.className).toContain('text-slate-700');
+    expect(amountText.textContent).not.toMatch(/^[+-]/);
+  });
+
+  it('muestra guía hacia /cuentas en Transferencia cuando hay menos de dos cuentas activas', async () => {
+    const user = userEvent.setup();
+    mockAuthenticatedFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            accounts: [ACCOUNTS_FIXTURE.accounts[1]],
+            summary: {
+              totalBalance: 100000,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/categories?type=EXPENSE' && method === 'GET') {
+        return new Response(JSON.stringify(EXPENSE_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAppAt('/movimientos/nuevo');
+
+    await screen.findByLabelText('Categoría de gasto');
+    await user.click(screen.getByRole('button', { name: 'Transferencia' }));
+
+    expect(
+      await screen.findByText(
+        'Necesitas al menos dos cuentas activas para hacer una transferencia.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Crear otra cuenta' })).toHaveAttribute(
+      'href',
+      '/cuentas',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Gasto' }));
+    expect(await screen.findByLabelText('Categoría de gasto')).toBeInTheDocument();
   });
 });

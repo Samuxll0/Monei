@@ -148,18 +148,44 @@ export function TransactionsPage() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
-                      <span
-                        className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-                        style={{ backgroundColor: tx.categoryColor ?? '#0F766E' }}
-                      >
-                        <CategoryIcon icon={tx.categoryIcon ?? 'tag'} className="h-5 w-5" />
-                      </span>
+                      {tx.type === 'TRANSFER' ? (
+                        <span
+                          aria-hidden="true"
+                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-600 text-white"
+                        >
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-5 w-5"
+                          >
+                            <path d="m17 2 4 4-4 4" />
+                            <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                            <path d="m7 22-4-4 4-4" />
+                            <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                          </svg>
+                        </span>
+                      ) : (
+                        <span
+                          className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                          style={{ backgroundColor: tx.categoryColor ?? '#0F766E' }}
+                        >
+                          <CategoryIcon icon={tx.categoryIcon ?? 'tag'} className="h-5 w-5" />
+                        </span>
+                      )}
                       <div className="min-w-0 space-y-1">
                         <p className="truncate text-base font-semibold text-slate-900">
-                          {tx.categoryName ?? (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
+                          {tx.type === 'TRANSFER'
+                            ? `${tx.accountName ?? 'Cuenta'} → ${tx.toAccountName ?? 'Cuenta'}`
+                            : tx.categoryName ?? (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
                         </p>
                         <p className="text-xs text-slate-600">
-                          {tx.accountName ?? 'Cuenta'} · {tx.occurredOn}
+                          {tx.type === 'TRANSFER'
+                            ? `Transferencia · ${tx.occurredOn}`
+                            : `${tx.accountName ?? 'Cuenta'} · ${tx.occurredOn}`}
                         </p>
                         {tx.note ? (
                           <p className="text-sm text-slate-700">{tx.note}</p>
@@ -181,10 +207,14 @@ export function TransactionsPage() {
 
                     <p
                       className={`shrink-0 text-right text-base font-bold ${
-                        tx.type === 'INCOME' ? 'text-emerald-700' : 'text-red-700'
+                        tx.type === 'TRANSFER'
+                          ? 'text-slate-700'
+                          : tx.type === 'INCOME'
+                            ? 'text-emerald-700'
+                            : 'text-red-700'
                       }`}
                     >
-                      {tx.type === 'INCOME' ? '+' : '-'}
+                      {tx.type === 'TRANSFER' ? '' : tx.type === 'INCOME' ? '+' : '-'}
                       {formatCurrency(tx.amount, tx.currency)}
                     </p>
                   </div>

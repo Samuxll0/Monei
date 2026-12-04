@@ -6,10 +6,11 @@ export type TransactionType = 'EXPENSE' | 'INCOME' | 'TRANSFER';
 export type TransactionSource = 'APP' | 'WHATSAPP' | 'RECURRING' | 'IMPORT';
 
 export interface CreateTransactionPayload {
-  type: 'EXPENSE' | 'INCOME';
+  type: TransactionType;
   amount: string;
   accountId: number;
-  categoryId: number;
+  toAccountId?: number;
+  categoryId?: number;
   occurredOn: string;
   note?: string;
   tags?: string[];
@@ -21,6 +22,9 @@ export interface TransactionItem {
   accountId: number;
   accountName: string | null;
   accountBalance: number | null;
+  toAccountId: number | null;
+  toAccountName: string | null;
+  toAccountBalance: number | null;
   categoryId: number | null;
   categoryName: string | null;
   categoryColor: string | null;

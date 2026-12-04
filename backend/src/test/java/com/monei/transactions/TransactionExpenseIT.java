@@ -152,20 +152,31 @@ class TransactionExpenseIT extends AbstractTwoUserIntegrationTest {
                 ApiErrorResponse.class);
         assertThat(unauthenticated.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        for (String disallowedType : List.of("TRANSFER")) {
-            ResponseEntity<ApiErrorResponse> typeResp = postTransaction(
-                    userA.accessToken(),
-                    Map.of(
-                            "type", disallowedType,
-                            "amount", new BigDecimal("1000.00"),
-                            "accountId", accountId,
-                            "categoryId", expenseCategoryId,
-                            "occurredOn", "2026-04-01"),
-                    ApiErrorResponse.class);
-            assertThat(typeResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-            assertThat(typeResp.getBody()).isNotNull();
-            assertThat(typeResp.getBody().code()).isEqualTo("VALIDATION_ERROR");
-        }
+        ResponseEntity<ApiErrorResponse> expenseWithToAccountResp = postTransaction(
+                userA.accessToken(),
+                Map.of(
+                        "type", "EXPENSE",
+                        "amount", new BigDecimal("1000.00"),
+                        "accountId", accountId,
+                        "toAccountId", accountId,
+                        "categoryId", expenseCategoryId,
+                        "occurredOn", "2026-04-01"),
+                ApiErrorResponse.class);
+        assertThat(expenseWithToAccountResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(expenseWithToAccountResp.getBody()).isNotNull();
+        assertThat(expenseWithToAccountResp.getBody().code()).isEqualTo("VALIDATION_ERROR");
+
+        ResponseEntity<ApiErrorResponse> missingTypeResp = postTransaction(
+                userA.accessToken(),
+                Map.of(
+                        "amount", new BigDecimal("1000.00"),
+                        "accountId", accountId,
+                        "categoryId", expenseCategoryId,
+                        "occurredOn", "2026-04-01"),
+                ApiErrorResponse.class);
+        assertThat(missingTypeResp.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(missingTypeResp.getBody()).isNotNull();
+        assertThat(missingTypeResp.getBody().code()).isEqualTo("VALIDATION_ERROR");
 
         for (BigDecimal badAmount : List.of(BigDecimal.ZERO, new BigDecimal("-50.00"), new BigDecimal("12.345"))) {
             ResponseEntity<ApiErrorResponse> amountResp = postTransaction(

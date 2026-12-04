@@ -61,6 +61,7 @@ export function NewTransactionPage() {
       type: 'EXPENSE',
       amount: '',
       accountId: null,
+      toAccountId: null,
       categoryId: null,
       occurredOn: getTodayBogotaDate(),
       note: '',
@@ -72,13 +73,16 @@ export function NewTransactionPage() {
   const selectedAccountId = watch('accountId');
   const noteValue = watch('note');
 
+  const isIncome = selectedType === 'INCOME';
+  const isTransfer = selectedType === 'TRANSFER';
+
   const categoriesQuery = useQuery({
     queryKey: [...CATEGORIES_QUERY_KEY, selectedType],
-    queryFn: () => listCategories(selectedType),
+    queryFn: () => listCategories(selectedType === 'INCOME' ? 'INCOME' : 'EXPENSE'),
+    enabled: !isTransfer,
   });
 
   const availableCategories = categoriesQuery.data ?? [];
-  const isIncome = selectedType === 'INCOME';
 
   useEffect(() => {
     if (selectedAccountId !== null || activeAccounts.length === 0) {
@@ -92,13 +96,24 @@ export function NewTransactionPage() {
 
   const selectedAccount = activeAccounts.find((account) => account.id === selectedAccountId) ?? null;
 
-  const handleSelectType = (nextType: 'EXPENSE' | 'INCOME') => {
+  const handleSelectType = (nextType: 'EXPENSE' | 'INCOME' | 'TRANSFER') => {
     if (nextType === selectedType) {
       return;
     }
     setServerError(null);
     setValue('type', nextType, { shouldValidate: false });
     setValue('categoryId', null, { shouldValidate: false });
+
+    if (nextType === 'TRANSFER') {
+      const originId = selectedAccountId ?? activeAccounts[0]?.id ?? null;
+      const defaultDest =
+        activeAccounts.find(
+          (account) => account.id !== originId && (!selectedAccount || account.currency === selectedAccount.currency),
+        ) ?? activeAccounts.find((account) => account.id !== originId);
+      setValue('toAccountId', defaultDest ? defaultDest.id : null, { shouldValidate: false });
+    } else {
+      setValue('toAccountId', null, { shouldValidate: false });
+    }
   };
 
   const createMutation = useMutation({
@@ -112,14 +127,15 @@ export function NewTransactionPage() {
         queryClient.invalidateQueries({ queryKey: TAGS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
       ]);
+      const toastMessage =
+        saved.type === 'TRANSFER'
+          ? 'Transferencia guardada correctamente.'
+          : saved.type === 'INCOME'
+            ? 'Ingreso guardado correctamente.'
+            : 'Gasto guardado correctamente.';
       navigate('/movimientos', {
         replace: true,
-        state: {
-          toastMessage:
-            saved.type === 'INCOME'
-              ? 'Ingreso guardado correctamente.'
-              : 'Gasto guardado correctamente.',
-        },
+        state: { toastMessage },
       });
     },
     onError: (error) => {
@@ -128,7 +144,14 @@ export function NewTransactionPage() {
   });
 
   const onSubmit = (values: CreateTransactionFormValues) => {
-    if (values.accountId === null || values.categoryId === null) {
+    if (values.accountId === null) {
+      return;
+    }
+    if (values.type === 'TRANSFER') {
+      if (values.toAccountId === null) {
+        return;
+      }
+    } else if (values.categoryId === null) {
       return;
     }
     setServerError(null);
@@ -137,15 +160,17 @@ export function NewTransactionPage() {
       type: values.type,
       amount: normalizeTransactionAmount(values.amount),
       accountId: values.accountId,
-      categoryId: values.categoryId,
+      toAccountId: values.type === 'TRANSFER' ? (values.toAccountId ?? undefined) : undefined,
+      categoryId: values.type === 'TRANSFER' ? undefined : (values.categoryId ?? undefined),
       occurredOn: values.occurredOn,
       note: trimmedNote === '' ? undefined : trimmedNote,
       tags: values.tags.length > 0 ? values.tags : undefined,
     });
   };
 
-  const isLoadingResources = accountsQuery.isLoading || categoriesQuery.isLoading;
-  const hasLoadError = accountsQuery.isError || categoriesQuery.isError;
+  const isLoadingResources =
+    accountsQuery.isLoading || (!isTransfer && categoriesQuery.isLoading);
+  const hasLoadError = accountsQuery.isError || (!isTransfer && categoriesQuery.isError);
 
   return (
     <main className="min-h-dvh bg-slate-50 text-slate-900">
@@ -159,12 +184,18 @@ export function NewTransactionPage() {
               ← Movimientos
             </Link>
             <h1 className="text-2xl font-bold text-slate-900">
-              {isIncome ? 'Registrar ingreso' : 'Registrar gasto'}
+              {isTransfer
+                ? 'Registrar transferencia'
+                : isIncome
+                  ? 'Registrar ingreso'
+                  : 'Registrar gasto'}
             </h1>
             <p className="text-sm text-slate-600">
-              {isIncome
-                ? 'Registra lo que recibes y actualiza el saldo de tu cuenta.'
-                : 'Anota tu gasto rápido y mantén el saldo de tu cuenta al día.'}
+              {isTransfer
+                ? 'Mueve dinero entre tus cuentas sin alterar tus gastos ni ingresos.'
+                : isIncome
+                  ? 'Registra lo que recibes y actualiza el saldo de tu cuenta.'
+                  : 'Anota tu gasto rápido y mantén el saldo de tu cuenta al día.'}
             </p>
           </div>
           <ProfileMenu />
@@ -242,11 +273,11 @@ export function NewTransactionPage() {
             >
               <button
                 type="button"
-                aria-pressed={!isIncome}
+                aria-pressed={selectedType === 'EXPENSE'}
                 disabled={createMutation.isPending}
                 onClick={() => handleSelectType('EXPENSE')}
                 className={`min-h-11 rounded-lg px-2 py-2 text-xs font-semibold transition sm:text-sm ${
-                  !isIncome
+                  selectedType === 'EXPENSE'
                     ? 'bg-rose-700 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-white/80'
                 }`}
@@ -268,17 +299,43 @@ export function NewTransactionPage() {
               </button>
               <button
                 type="button"
-                disabled
-                title="Disponible próximamente"
-                className="min-h-11 cursor-not-allowed rounded-lg px-2 py-2 text-xs font-medium text-slate-400 sm:text-sm"
+                aria-pressed={isTransfer}
+                disabled={createMutation.isPending}
+                onClick={() => handleSelectType('TRANSFER')}
+                className={`min-h-11 rounded-lg px-2 py-2 text-xs font-semibold transition sm:text-sm ${
+                  isTransfer
+                    ? 'bg-slate-800 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-white/80'
+                }`}
               >
                 Transferencia
               </button>
             </div>
 
+            {isTransfer && activeAccounts.length < 2 ? (
+              <div className="space-y-4 py-2 text-center">
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Necesitas al menos dos cuentas activas para hacer una transferencia.
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Crea una segunda cuenta para poder mover dinero entre ellas.
+                </p>
+                <Link
+                  to="/cuentas"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                >
+                  Crear otra cuenta
+                </Link>
+              </div>
+            ) : (
+              <>
             <div className="space-y-1.5">
               <label htmlFor="expense-amount" className="block text-sm font-medium text-slate-800">
-                {isIncome ? 'Monto del ingreso' : 'Monto del gasto'}
+                {isTransfer
+                  ? 'Monto a transferir'
+                  : isIncome
+                    ? 'Monto del ingreso'
+                    : 'Monto del gasto'}
               </label>
               <div className="flex min-h-14 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20">
                 <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
@@ -306,7 +363,7 @@ export function NewTransactionPage() {
 
             <div className="space-y-1.5">
               <label htmlFor="expense-account" className="block text-sm font-medium text-slate-800">
-                Cuenta
+                {isTransfer ? 'Desde' : 'Cuenta'}
               </label>
               <Controller
                 name="accountId"
@@ -341,28 +398,71 @@ export function NewTransactionPage() {
               ) : null}
             </div>
 
-            <Controller
-              name="categoryId"
-              control={control}
-              render={({ field }) => (
-                <CategorySelector
-                  categories={availableCategories}
-                  selectedCategoryId={field.value}
-                  onChange={field.onChange}
-                  label={isIncome ? 'Categoría de ingreso' : 'Categoría de gasto'}
-                  error={errors.categoryId?.message}
-                  disabled={createMutation.isPending}
+            {isTransfer ? (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="transfer-to-account"
+                  className="block text-sm font-medium text-slate-800"
+                >
+                  Hacia
+                </label>
+                <Controller
+                  name="toAccountId"
+                  control={control}
+                  render={({ field }) => (
+                    <select
+                      id="transfer-to-account"
+                      value={field.value ?? ''}
+                      disabled={createMutation.isPending}
+                      aria-invalid={Boolean(errors.toAccountId)}
+                      aria-describedby={errors.toAccountId ? 'transfer-to-account-error' : undefined}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        field.onChange(raw === '' ? null : Number(raw));
+                      }}
+                      className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
+                    >
+                      <option value="">Selecciona cuenta destino</option>
+                      {activeAccounts.map((account) => (
+                        <option key={account.id} value={account.id}>
+                          {account.name} · {formatCurrency(account.balance, account.currency)} ({account.currency})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 />
-              )}
-            />
-            {!categoriesQuery.isLoading && availableCategories.length === 0 ? (
-              <p className="text-xs text-slate-600">
-                No tienes categorías de {isIncome ? 'ingreso' : 'gasto'}.{' '}
-                <Link to="/categorias" className="font-semibold text-teal-700 hover:underline">
-                  Crear categoría
-                </Link>
-              </p>
-            ) : null}
+                {errors.toAccountId ? (
+                  <p id="transfer-to-account-error" className="text-xs font-medium text-red-700">
+                    {errors.toAccountId.message}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <Controller
+                  name="categoryId"
+                  control={control}
+                  render={({ field }) => (
+                    <CategorySelector
+                      categories={availableCategories}
+                      selectedCategoryId={field.value}
+                      onChange={field.onChange}
+                      label={isIncome ? 'Categoría de ingreso' : 'Categoría de gasto'}
+                      error={errors.categoryId?.message}
+                      disabled={createMutation.isPending}
+                    />
+                  )}
+                />
+                {!categoriesQuery.isLoading && availableCategories.length === 0 ? (
+                  <p className="text-xs text-slate-600">
+                    No tienes categorías de {isIncome ? 'ingreso' : 'gasto'}.{' '}
+                    <Link to="/categorias" className="font-semibold text-teal-700 hover:underline">
+                      Crear categoría
+                    </Link>
+                  </p>
+                ) : null}
+              </>
+            )}
 
             <div className="space-y-1.5">
               <label htmlFor="expense-date" className="block text-sm font-medium text-slate-800">
@@ -395,7 +495,13 @@ export function NewTransactionPage() {
                 id="expense-note"
                 type="text"
                 maxLength={255}
-                placeholder={isIncome ? 'Ej: Pago de salario' : 'Ej: Almuerzo con el equipo'}
+                placeholder={
+                  isTransfer
+                    ? 'Ej: Pago tarjeta o retiro de cajero'
+                    : isIncome
+                      ? 'Ej: Pago de salario'
+                      : 'Ej: Almuerzo con el equipo'
+                }
                 disabled={createMutation.isPending}
                 aria-invalid={Boolean(errors.note)}
                 aria-describedby={errors.note ? 'expense-note-error' : undefined}
@@ -427,19 +533,27 @@ export function NewTransactionPage() {
               type="submit"
               disabled={createMutation.isPending}
               className={`min-h-11 w-full rounded-xl px-4 py-3 text-base font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${
-                isIncome
-                  ? 'bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-700'
-                  : 'bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-700'
+                isTransfer
+                  ? 'bg-slate-800 hover:bg-slate-900 focus-visible:outline-slate-800'
+                  : isIncome
+                    ? 'bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-700'
+                    : 'bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-700'
               }`}
             >
               {createMutation.isPending
-                ? isIncome
-                  ? 'Guardando ingreso…'
-                  : 'Guardando gasto…'
-                : isIncome
-                  ? 'Guardar ingreso'
-                  : 'Guardar gasto'}
+                ? isTransfer
+                  ? 'Guardando transferencia…'
+                  : isIncome
+                    ? 'Guardando ingreso…'
+                    : 'Guardando gasto…'
+                : isTransfer
+                  ? 'Guardar transferencia'
+                  : isIncome
+                    ? 'Guardar ingreso'
+                    : 'Guardar gasto'}
             </button>
+              </>
+            )}
           </form>
         )}
       </div>

@@ -1497,6 +1497,74 @@
             "description": "Registra un ingreso (INCOME) aumentando el saldo de la cuenta activa y validando categoría de ingreso."
           },
           "response": []
+        },
+        {
+          "name": "HU-5.3 - POST /api/v1/transactions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve la transferencia con tipo TRANSFER, saldos actualizados y sin categoría', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'type', 'accountId', 'accountName', 'accountBalance', 'toAccountId', 'toAccountName', 'toAccountBalance', 'amount', 'currency', 'occurredOn', 'note', 'source', 'tags');",
+                  "  pm.expect(body.type).to.eql('TRANSFER');",
+                  "  pm.expect(body.categoryId).to.eql(null);",
+                  "  pm.expect(body.toAccountId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"TRANSFER\",\n  \"amount\": 50000.00,\n  \"accountId\": 1,\n  \"toAccountId\": 2,\n  \"occurredOn\": \"2026-04-03\",\n  \"note\": \"Retiro cajero\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ]
+            },
+            "description": "Transfiere dinero entre dos cuentas activas del usuario con la misma moneda sin contar como gasto ni ingreso."
+          },
+          "response": []
         }
       ]
     }

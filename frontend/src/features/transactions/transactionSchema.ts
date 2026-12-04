@@ -11,9 +11,10 @@ export function normalizeTransactionAmount(raw: string): string {
 
 export const createTransactionSchema = z
   .object({
-    type: z.enum(['EXPENSE', 'INCOME']),
+    type: z.enum(['EXPENSE', 'INCOME', 'TRANSFER']),
     amount: z.string().trim().min(1, 'Ingresa el monto del movimiento.'),
     accountId: z.number().nullable(),
+    toAccountId: z.number().nullable(),
     categoryId: z.number().nullable(),
     occurredOn: z.string().trim().regex(DATE_PATTERN, 'Selecciona una fecha válida.'),
     note: z.string().max(255, 'La nota no puede superar los 255 caracteres.'),
@@ -48,11 +49,25 @@ export const createTransactionSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['accountId'],
-        message: 'Elige una cuenta.',
+        message: values.type === 'TRANSFER' ? 'Elige la cuenta de origen.' : 'Elige una cuenta.',
       });
     }
 
-    if (values.categoryId === null || values.categoryId <= 0) {
+    if (values.type === 'TRANSFER') {
+      if (values.toAccountId === null || values.toAccountId <= 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['toAccountId'],
+          message: 'Elige la cuenta de destino.',
+        });
+      } else if (values.accountId !== null && values.accountId === values.toAccountId) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['toAccountId'],
+          message: 'La cuenta de origen y destino deben ser diferentes.',
+        });
+      }
+    } else if (values.categoryId === null || values.categoryId <= 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['categoryId'],

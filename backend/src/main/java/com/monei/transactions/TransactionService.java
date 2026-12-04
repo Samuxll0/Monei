@@ -68,7 +68,7 @@ public class TransactionService {
     }
 
     /**
-     * Registra un gasto o ingreso validando cuenta activa, categoría compatible, monto, fecha y etiquetas en una sola transacción.
+     * Registra un gasto, ingreso o transferencia validando cuentas activas, moneda/categoría y etiquetas en una sola transacción.
      */
     @Transactional
     public TransactionResponse createTransaction(Long userId, CreateTransactionRequest request) {
@@ -78,9 +78,21 @@ public class TransactionService {
         validateSupportedType(request.type());
         BigDecimal amount = normalizeAndValidateAmount(request.amount());
         Account account = requireActiveAccount(userId, request.accountId());
+        String note = normalizeAndValidateNote(request.note());
+
+        if (request.type() == TransactionType.TRANSFER) {
+            return createTransfer(userId, request, amount, account, note);
+        }
+
+        if (request.toAccountId() != null) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "Solo las transferencias pueden indicar cuenta de destino.");
+        }
+
         Category category = requireCategoryForType(userId, request.categoryId(), request.type());
         LocalDate occurredOn = validateOccurredOn(request.occurredOn());
-        String note = normalizeAndValidateNote(request.note());
 
         Transaction saved = transactionRepository.saveAndFlush(new Transaction(
                 userId,
@@ -109,10 +121,90 @@ public class TransactionService {
                 account.getId(),
                 account.getName(),
                 accountBalance,
+                null,
+                null,
+                null,
                 category.getId(),
                 category.getName(),
                 category.getColor(),
                 category.getIcon(),
+                saved.getAmount(),
+                saved.getCurrency(),
+                saved.getOccurredOn(),
+                saved.getNote(),
+                saved.getSource(),
+                tags,
+                saved.getCreatedAt());
+    }
+
+    private TransactionResponse createTransfer(
+            Long userId,
+            CreateTransactionRequest request,
+            BigDecimal amount,
+            Account originAccount,
+            String note) {
+        if (request.categoryId() != null) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "Las transferencias no llevan categoría.");
+        }
+        if (request.toAccountId() == null) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "La cuenta de destino es obligatoria.");
+        }
+        Account destinationAccount = requireActiveAccount(userId, request.toAccountId());
+        if (originAccount.getId().equals(destinationAccount.getId())) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "La cuenta de origen y destino deben ser diferentes.");
+        }
+        if (originAccount.getCurrency() != destinationAccount.getCurrency()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "CURRENCY_MISMATCH",
+                    "En esta versión solo puedes transferir entre cuentas con la misma moneda.");
+        }
+
+        LocalDate occurredOn = validateOccurredOn(
+                request.occurredOn() != null ? request.occurredOn() : LocalDate.now(clock.withZone(APP_ZONE)));
+
+        Transaction saved = transactionRepository.saveAndFlush(new Transaction(
+                userId,
+                originAccount.getId(),
+                null,
+                TransactionType.TRANSFER,
+                destinationAccount.getId(),
+                amount,
+                originAccount.getCurrency(),
+                occurredOn,
+                note,
+                TransactionSource.APP));
+
+        if (request.tags() != null && !request.tags().isEmpty()) {
+            tagService.attachTagsToTransaction(userId, saved.getId(), request.tags());
+        }
+
+        List<TagResponse> tags = tagService.getTagsForTransaction(userId, saved.getId());
+        Map<Long, BigDecimal> balances = accountBalanceService
+                .calculateBalancesByAccountId(userId, List.of(originAccount, destinationAccount));
+
+        return new TransactionResponse(
+                saved.getId(),
+                saved.getType(),
+                originAccount.getId(),
+                originAccount.getName(),
+                balances.getOrDefault(originAccount.getId(), originAccount.getInitialBalance()),
+                destinationAccount.getId(),
+                destinationAccount.getName(),
+                balances.getOrDefault(destinationAccount.getId(), destinationAccount.getInitialBalance()),
+                null,
+                null,
+                null,
+                null,
                 saved.getAmount(),
                 saved.getCurrency(),
                 saved.getOccurredOn(),
@@ -162,10 +254,14 @@ public class TransactionService {
             Map<Long, BigDecimal> balancesByAccountId,
             Map<Long, CategoryResponse> categoriesById) {
         Account account = accountsById.get(tx.getAccountId());
+        Account toAccount = tx.getToAccountId() == null ? null : accountsById.get(tx.getToAccountId());
         CategoryResponse category = tx.getCategoryId() == null ? null : categoriesById.get(tx.getCategoryId());
         BigDecimal balance = account == null
                 ? null
                 : balancesByAccountId.getOrDefault(account.getId(), account.getInitialBalance());
+        BigDecimal toBalance = toAccount == null
+                ? null
+                : balancesByAccountId.getOrDefault(toAccount.getId(), toAccount.getInitialBalance());
         List<TagResponse> tags = tagService.getTagsForTransaction(userId, tx.getId());
 
         return new TransactionResponse(
@@ -174,6 +270,9 @@ public class TransactionService {
                 tx.getAccountId(),
                 account == null ? null : account.getName(),
                 balance,
+                tx.getToAccountId(),
+                toAccount == null ? null : toAccount.getName(),
+                toBalance,
                 tx.getCategoryId(),
                 category == null ? null : category.name(),
                 category == null ? null : category.color(),
@@ -203,12 +302,6 @@ public class TransactionService {
     private void validateSupportedType(TransactionType type) {
         if (type == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "El tipo de movimiento es obligatorio.");
-        }
-        if (type != TransactionType.EXPENSE && type != TransactionType.INCOME) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "VALIDATION_ERROR",
-                    "Las transferencias aún no están disponibles en esta versión.");
         }
     }
 
