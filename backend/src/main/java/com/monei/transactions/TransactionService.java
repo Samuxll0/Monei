@@ -107,6 +107,18 @@ public class TransactionService {
         return toResponse(tx, userId, accountsById, balancesByAccountId, categoriesById);
     }
 
+    /**
+     * Elimina físicamente un movimiento del usuario autenticado dentro de una transacción,
+     * limpiando en cascada sus etiquetas asociadas y revirtiendo el efecto en los saldos.
+     */
+    @Transactional
+    public void deleteTransaction(Long userId, Long transactionId) {
+        Transaction existing = transactionRepository.findByIdAndUserId(transactionId, userId)
+                .orElseThrow(() -> ApiException.notFound("Movimiento no encontrado."));
+        transactionRepository.delete(existing);
+        transactionRepository.flush();
+    }
+
     private TransactionResponse persistTransaction(
             Long userId,
             Transaction existing,

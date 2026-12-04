@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -815,5 +815,161 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
       'href',
       '/movimientos',
     );
+  });
+
+  it('muestra confirmación con monto y nota al eliminar en /movimientos, cancela sin borrar y elimina al confirmar', async () => {
+    const user = userEvent.setup();
+    let deleteCount = 0;
+    let items: PagedTransactionsResponse['content'] = [
+      {
+        id: 99,
+        type: 'EXPENSE',
+        accountId: 20,
+        accountName: 'Efectivo',
+        accountBalance: 85000,
+        toAccountId: null,
+        toAccountName: null,
+        toAccountBalance: null,
+        categoryId: 1,
+        categoryName: 'Alimentación',
+        categoryColor: '#F97316',
+        categoryIcon: 'utensils',
+        amount: 15000,
+        currency: 'COP',
+        occurredOn: '2026-04-01',
+        note: 'Almuerzo equivocado',
+        source: 'APP',
+        tags: [],
+        createdAt: '2026-04-01T12:00:00Z',
+      },
+    ];
+
+    mockAuthenticatedFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/v1/transactions?') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            content: items,
+            page: 0,
+            size: 20,
+            totalElements: items.length,
+            hasNext: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/transactions/99' && method === 'DELETE') {
+        deleteCount += 1;
+        items = [];
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAppAt('/movimientos');
+
+    const deleteTrigger = await screen.findByRole('button', {
+      name: 'Eliminar movimiento Alimentación',
+    });
+    await user.click(deleteTrigger);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('¿Eliminar este movimiento?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Nota: Almuerzo equivocado')).toBeInTheDocument();
+    expect(within(dialog).getByText(/15\.000/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteCount).toBe(0);
+    expect(screen.getByText('Alimentación')).toBeInTheDocument();
+
+    await user.click(deleteTrigger);
+    const confirmDialog = await screen.findByRole('dialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Eliminar' }));
+
+    await waitFor(() => {
+      expect(deleteCount).toBe(1);
+    });
+    expect(await screen.findByText('Movimiento eliminado correctamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Aún no tienes movimientos registrados')).toBeInTheDocument();
+  });
+
+  it('permite eliminar con confirmación desde la pantalla de edición y vuelve a /movimientos', async () => {
+    const user = userEvent.setup();
+    let deleteCount = 0;
+    const existingItem = {
+      id: 99,
+      type: 'EXPENSE' as const,
+      accountId: 20,
+      accountName: 'Efectivo',
+      accountBalance: 85000,
+      toAccountId: null,
+      toAccountName: null,
+      toAccountBalance: null,
+      categoryId: 1,
+      categoryName: 'Alimentación',
+      categoryColor: '#F97316',
+      categoryIcon: 'utensils',
+      amount: 15000,
+      currency: 'COP' as const,
+      occurredOn: '2026-04-01',
+      note: 'Registro duplicado',
+      source: 'APP' as const,
+      tags: [],
+      createdAt: '2026-04-01T12:00:00Z',
+    };
+
+    mockAuthenticatedFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/v1/accounts') && method === 'GET') {
+        return new Response(JSON.stringify(ACCOUNTS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=EXPENSE' && method === 'GET') {
+        return new Response(JSON.stringify(EXPENSE_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/transactions/99' && method === 'GET') {
+        return new Response(JSON.stringify(existingItem), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/transactions/99' && method === 'DELETE') {
+        deleteCount += 1;
+        return new Response(null, { status: 204 });
+      }
+      if (url.startsWith('/api/v1/transactions?') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            content: [],
+            page: 0,
+            size: 20,
+            totalElements: 0,
+            hasNext: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAppAt('/movimientos/99/editar');
+
+    const deleteButton = await screen.findByRole('button', { name: 'Eliminar movimiento' });
+    await user.click(deleteButton);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Nota: Registro duplicado')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
+
+    await waitFor(() => {
+      expect(deleteCount).toBe(1);
+    });
+    expect(await screen.findByText('Movimiento eliminado correctamente.')).toBeInTheDocument();
   });
 });

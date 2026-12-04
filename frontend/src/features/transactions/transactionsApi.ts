@@ -90,6 +90,12 @@ export async function updateTransaction(
   });
 }
 
+export async function deleteTransaction(id: number): Promise<void> {
+  return apiFetch<void>(`/api/v1/transactions/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export async function listTransactions(
   page = 0,
   size = 20,

@@ -1,10 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { formatCurrency } from '../accounts/accountsApi';
-import { ProfileMenu } from '../auth/ProfileMenu';
-import { CategoryIcon } from '../categories/CategoryIcon';
+import { ApiRequestError } from '../../shared/api/httpClient';
 import {
+  ACCOUNTS_ARCHIVED_QUERY_KEY,
+  ACCOUNTS_QUERY_KEY,
+  formatCurrency,
+} from '../accounts/accountsApi';
+import { ProfileMenu } from '../auth/ProfileMenu';
+import { CATEGORIES_QUERY_KEY } from '../categories/categoriesApi';
+import { CategoryIcon } from '../categories/CategoryIcon';
+import { DeleteTransactionDialog } from './DeleteTransactionDialog';
+import {
+  deleteTransaction,
   listTransactions,
   type TransactionItem,
   TRANSACTIONS_QUERY_KEY,
@@ -16,13 +24,24 @@ interface LocationState {
   toastMessage?: string;
 }
 
+function getDeleteErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return error.apiError?.message ?? 'No pudimos eliminar el movimiento. Intenta de nuevo.';
+  }
+  return 'No pudimos conectarnos con el servidor. Revisa tu conexión e intenta de nuevo.';
+}
+
 export function TransactionsPage() {
   const location = useLocation();
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [dismissedToast, setDismissedToast] = useState(false);
+  const [localToast, setLocalToast] = useState<string | null>(null);
+  const [deletingTransaction, setDeletingTransaction] = useState<TransactionItem | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const locationState = (location.state as LocationState | null) ?? null;
-  const toastMessage = !dismissedToast ? locationState?.toastMessage : undefined;
+  const toastMessage = localToast ?? (!dismissedToast ? locationState?.toastMessage : undefined);
 
   const transactionsQuery = useQuery({
     queryKey: [...TRANSACTIONS_QUERY_KEY, page, PAGE_SIZE],
@@ -32,6 +51,33 @@ export function TransactionsPage() {
   const transactions: TransactionItem[] = transactionsQuery.data?.content ?? [];
   const totalElements = transactionsQuery.data?.totalElements ?? 0;
   const hasNext = transactionsQuery.data?.hasNext ?? false;
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteTransaction,
+    onSuccess: async () => {
+      setDeleteError(null);
+      setDeletingTransaction(null);
+      setLocalToast('Movimiento eliminado correctamente.');
+      setDismissedToast(false);
+      if (page > 0 && transactions.length === 1) {
+        setPage((current) => Math.max(0, current - 1));
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
+      ]);
+    },
+    onError: (error) => {
+      setDeleteError(getDeleteErrorMessage(error));
+    },
+  });
+
+  const handleCloseToast = () => {
+    setLocalToast(null);
+    setDismissedToast(true);
+  };
 
   return (
     <main className="min-h-dvh bg-slate-50 pb-24 text-slate-900">
@@ -60,7 +106,7 @@ export function TransactionsPage() {
             <span>{toastMessage}</span>
             <button
               type="button"
-              onClick={() => setDismissedToast(true)}
+              onClick={handleCloseToast}
               aria-label="Cerrar notificación"
               className="min-h-9 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
             >
@@ -218,17 +264,34 @@ export function TransactionsPage() {
                         {tx.type === 'TRANSFER' ? '' : tx.type === 'INCOME' ? '+' : '-'}
                         {formatCurrency(tx.amount, tx.currency)}
                       </p>
-                      <Link
-                        to={`/movimientos/${tx.id}/editar`}
-                        aria-label={`Editar movimiento ${
-                          tx.type === 'TRANSFER'
-                            ? `${tx.accountName ?? 'Cuenta'} → ${tx.toAccountName ?? 'Cuenta'}`
-                            : (tx.categoryName ?? (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto'))
-                        }`}
-                        className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-                      >
-                        Editar
-                      </Link>
+                      <div className="flex items-center gap-1">
+                        <Link
+                          to={`/movimientos/${tx.id}/editar`}
+                          aria-label={`Editar movimiento ${
+                            tx.type === 'TRANSFER'
+                              ? `${tx.accountName ?? 'Cuenta'} → ${tx.toAccountName ?? 'Cuenta'}`
+                              : (tx.categoryName ?? (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto'))
+                          }`}
+                          className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                        >
+                          Editar
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeletingTransaction(tx);
+                          }}
+                          aria-label={`Eliminar movimiento ${
+                            tx.type === 'TRANSFER'
+                              ? `${tx.accountName ?? 'Cuenta'} → ${tx.toAccountName ?? 'Cuenta'}`
+                              : (tx.categoryName ?? (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto'))
+                          }`}
+                          className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                        >
+                          Eliminar
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </li>
@@ -259,6 +322,19 @@ export function TransactionsPage() {
           </div>
         )}
       </div>
+
+      {deletingTransaction ? (
+        <DeleteTransactionDialog
+          transaction={deletingTransaction}
+          isSubmitting={deleteMutation.isPending}
+          error={deleteError}
+          onCancel={() => {
+            setDeleteError(null);
+            setDeletingTransaction(null);
+          }}
+          onConfirm={() => deleteMutation.mutate(deletingTransaction.id)}
+        />
+      ) : null}
     </main>
   );
 }

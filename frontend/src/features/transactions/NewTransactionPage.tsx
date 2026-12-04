@@ -17,11 +17,13 @@ import { TagInput } from '../tags/TagInput';
 import { TAGS_QUERY_KEY } from '../tags/tagsApi';
 import {
   createTransaction,
+  deleteTransaction,
   getTodayBogotaDate,
   getTransaction,
   TRANSACTIONS_QUERY_KEY,
   updateTransaction,
 } from './transactionsApi';
+import { DeleteTransactionDialog } from './DeleteTransactionDialog';
 import {
   type CreateTransactionFormValues,
   createTransactionSchema,
@@ -47,6 +49,8 @@ export function NewTransactionPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const hydratedIdRef = useRef<number | null>(null);
 
   const accountsQuery = useQuery({
@@ -210,6 +214,27 @@ export function NewTransactionPage() {
     },
     onError: (error) => {
       setServerError(getErrorMessage(error));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteTransaction,
+    onSuccess: async () => {
+      setDeleteError(null);
+      setIsDeleteDialogOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
+      ]);
+      navigate('/movimientos', {
+        replace: true,
+        state: { toastMessage: 'Movimiento eliminado correctamente.' },
+      });
+    },
+    onError: (error) => {
+      setDeleteError(getErrorMessage(error));
     },
   });
 
@@ -671,11 +696,37 @@ export function NewTransactionPage() {
                       ? 'Guardar ingreso'
                       : 'Guardar gasto'}
             </button>
+            {isEditMode && existingTransaction ? (
+              <button
+                type="button"
+                disabled={createMutation.isPending || deleteMutation.isPending}
+                onClick={() => {
+                  setDeleteError(null);
+                  setIsDeleteDialogOpen(true);
+                }}
+                className="min-h-11 w-full rounded-xl border border-red-300 bg-white px-4 py-3 text-base font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60"
+              >
+                Eliminar movimiento
+              </button>
+            ) : null}
               </>
             )}
           </form>
         )}
       </div>
+
+      {isEditMode && existingTransaction && isDeleteDialogOpen ? (
+        <DeleteTransactionDialog
+          transaction={existingTransaction}
+          isSubmitting={deleteMutation.isPending}
+          error={deleteError}
+          onCancel={() => {
+            setDeleteError(null);
+            setIsDeleteDialogOpen(false);
+          }}
+          onConfirm={() => deleteMutation.mutate(existingTransaction.id)}
+        />
+      ) : null}
     </main>
   );
 }

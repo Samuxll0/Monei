@@ -6,6 +6,7 @@ import com.monei.transactions.dto.PagedTransactionsResponse;
 import com.monei.transactions.dto.TransactionResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,5 +60,12 @@ public class TransactionController {
             @RequestBody(required = false) CreateTransactionRequest request) {
         Long userId = currentUserProvider.requireUserId();
         return ResponseEntity.ok(transactionService.updateTransaction(userId, id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteTransaction(@PathVariable Long id) {
+        Long userId = currentUserProvider.requireUserId();
+        transactionService.deleteTransaction(userId, id);
+        return ResponseEntity.noContent().build();
     }
 }

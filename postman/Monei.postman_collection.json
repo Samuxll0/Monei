@@ -1684,6 +1684,55 @@
             "description": "Reemplaza un movimiento existente recalculando saldos de cuentas origen/destino y etiquetas en una sola transacción."
           },
           "response": []
+        },
+        {
+          "name": "HU-5.5 - DELETE /api/v1/transactions/{id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions",
+                "1"
+              ]
+            },
+            "description": "Elimina físicamente un movimiento existente (y en cascada sus relaciones con etiquetas) revirtiendo el saldo de las cuentas implicadas."
+          },
+          "response": []
         }
       ]
     }
