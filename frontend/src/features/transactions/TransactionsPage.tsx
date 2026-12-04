@@ -74,7 +74,7 @@ export function TransactionsPage() {
             to="/movimientos/nuevo"
             className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
-            + Registrar gasto
+            + Nuevo movimiento
           </Link>
           <Link
             to="/cuentas"
@@ -123,13 +123,13 @@ export function TransactionsPage() {
               Aún no tienes movimientos registrados
             </h2>
             <p className="text-sm text-slate-600">
-              Registra tu primer gasto para comenzar a ver en qué se va tu dinero.
+              Registra tu primer gasto o ingreso para comenzar a seguir el estado de tus cuentas.
             </p>
             <Link
               to="/movimientos/nuevo"
               className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
-              Registrar mi primer gasto
+              Registrar mi primer movimiento
             </Link>
           </section>
         ) : (
@@ -156,7 +156,7 @@ export function TransactionsPage() {
                       </span>
                       <div className="min-w-0 space-y-1">
                         <p className="truncate text-base font-semibold text-slate-900">
-                          {tx.categoryName ?? 'Gasto'}
+                          {tx.categoryName ?? (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto')}
                         </p>
                         <p className="text-xs text-slate-600">
                           {tx.accountName ?? 'Cuenta'} · {tx.occurredOn}
@@ -179,8 +179,13 @@ export function TransactionsPage() {
                       </div>
                     </div>
 
-                    <p className="shrink-0 text-right text-base font-bold text-red-700">
-                      -{formatCurrency(tx.amount, tx.currency)}
+                    <p
+                      className={`shrink-0 text-right text-base font-bold ${
+                        tx.type === 'INCOME' ? 'text-emerald-700' : 'text-red-700'
+                      }`}
+                    >
+                      {tx.type === 'INCOME' ? '+' : '-'}
+                      {formatCurrency(tx.amount, tx.currency)}
                     </p>
                   </div>
                 </li>

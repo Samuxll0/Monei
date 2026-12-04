@@ -135,7 +135,7 @@ export function HealthStatusPage() {
                   to="/movimientos/nuevo"
                   className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-teal-700 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 transition hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                 >
-                  + Registrar gasto
+                  + Nuevo movimiento
                 </Link>
               </div>
             </div>

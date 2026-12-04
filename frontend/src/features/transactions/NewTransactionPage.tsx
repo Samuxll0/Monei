@@ -16,19 +16,19 @@ import { CategorySelector } from '../categories/CategorySelector';
 import { TagInput } from '../tags/TagInput';
 import { TAGS_QUERY_KEY } from '../tags/tagsApi';
 import {
-  createExpense,
+  createTransaction,
   getTodayBogotaDate,
   TRANSACTIONS_QUERY_KEY,
 } from './transactionsApi';
 import {
-  type CreateExpenseFormValues,
-  createExpenseSchema,
-  normalizeExpenseAmount,
+  type CreateTransactionFormValues,
+  createTransactionSchema,
+  normalizeTransactionAmount,
 } from './transactionSchema';
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiRequestError) {
-    return error.apiError?.message ?? 'No pudimos guardar el gasto. Intenta de nuevo.';
+    return error.apiError?.message ?? 'No pudimos guardar el movimiento. Intenta de nuevo.';
   }
   return 'No pudimos conectarnos con el servidor. Revisa tu conexión e intenta de nuevo.';
 }
@@ -43,16 +43,10 @@ export function NewTransactionPage() {
     queryFn: () => listAccounts(false),
   });
 
-  const categoriesQuery = useQuery({
-    queryKey: [...CATEGORIES_QUERY_KEY, 'EXPENSE'],
-    queryFn: () => listCategories('EXPENSE'),
-  });
-
   const activeAccounts = useMemo(
     () => accountsQuery.data?.accounts ?? [],
     [accountsQuery.data?.accounts],
   );
-  const expenseCategories = categoriesQuery.data ?? [];
 
   const {
     register,
@@ -61,9 +55,10 @@ export function NewTransactionPage() {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<CreateExpenseFormValues>({
-    resolver: zodResolver(createExpenseSchema),
+  } = useForm<CreateTransactionFormValues>({
+    resolver: zodResolver(createTransactionSchema),
     defaultValues: {
+      type: 'EXPENSE',
       amount: '',
       accountId: null,
       categoryId: null,
@@ -73,8 +68,17 @@ export function NewTransactionPage() {
     },
   });
 
+  const selectedType = watch('type');
   const selectedAccountId = watch('accountId');
   const noteValue = watch('note');
+
+  const categoriesQuery = useQuery({
+    queryKey: [...CATEGORIES_QUERY_KEY, selectedType],
+    queryFn: () => listCategories(selectedType),
+  });
+
+  const availableCategories = categoriesQuery.data ?? [];
+  const isIncome = selectedType === 'INCOME';
 
   useEffect(() => {
     if (selectedAccountId !== null || activeAccounts.length === 0) {
@@ -88,9 +92,18 @@ export function NewTransactionPage() {
 
   const selectedAccount = activeAccounts.find((account) => account.id === selectedAccountId) ?? null;
 
+  const handleSelectType = (nextType: 'EXPENSE' | 'INCOME') => {
+    if (nextType === selectedType) {
+      return;
+    }
+    setServerError(null);
+    setValue('type', nextType, { shouldValidate: false });
+    setValue('categoryId', null, { shouldValidate: false });
+  };
+
   const createMutation = useMutation({
-    mutationFn: createExpense,
-    onSuccess: async () => {
+    mutationFn: createTransaction,
+    onSuccess: async (saved) => {
       setServerError(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY }),
@@ -101,7 +114,12 @@ export function NewTransactionPage() {
       ]);
       navigate('/movimientos', {
         replace: true,
-        state: { toastMessage: 'Gasto guardado correctamente.' },
+        state: {
+          toastMessage:
+            saved.type === 'INCOME'
+              ? 'Ingreso guardado correctamente.'
+              : 'Gasto guardado correctamente.',
+        },
       });
     },
     onError: (error) => {
@@ -109,15 +127,15 @@ export function NewTransactionPage() {
     },
   });
 
-  const onSubmit = (values: CreateExpenseFormValues) => {
+  const onSubmit = (values: CreateTransactionFormValues) => {
     if (values.accountId === null || values.categoryId === null) {
       return;
     }
     setServerError(null);
     const trimmedNote = values.note.trim();
     createMutation.mutate({
-      type: 'EXPENSE',
-      amount: normalizeExpenseAmount(values.amount),
+      type: values.type,
+      amount: normalizeTransactionAmount(values.amount),
       accountId: values.accountId,
       categoryId: values.categoryId,
       occurredOn: values.occurredOn,
@@ -140,9 +158,13 @@ export function NewTransactionPage() {
             >
               ← Movimientos
             </Link>
-            <h1 className="text-2xl font-bold text-slate-900">Registrar gasto</h1>
+            <h1 className="text-2xl font-bold text-slate-900">
+              {isIncome ? 'Registrar ingreso' : 'Registrar gasto'}
+            </h1>
             <p className="text-sm text-slate-600">
-              Anota tu gasto rápido y mantén el saldo de tu cuenta al día.
+              {isIncome
+                ? 'Registra lo que recibes y actualiza el saldo de tu cuenta.'
+                : 'Anota tu gasto rápido y mantén el saldo de tu cuenta al día.'}
             </p>
           </div>
           <ProfileMenu />
@@ -189,7 +211,7 @@ export function NewTransactionPage() {
               Necesitas al menos una cuenta activa
             </h2>
             <p className="text-sm text-slate-600">
-              Para registrar un gasto primero crea una cuenta de efectivo, banco o billetera.
+              Para registrar un movimiento primero crea una cuenta de efectivo, banco o billetera.
             </p>
             <Link
               to="/cuentas"
@@ -213,9 +235,50 @@ export function NewTransactionPage() {
               </div>
             ) : null}
 
+            <div
+              role="group"
+              aria-label="Tipo de movimiento"
+              className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={!isIncome}
+                disabled={createMutation.isPending}
+                onClick={() => handleSelectType('EXPENSE')}
+                className={`min-h-11 rounded-lg px-2 py-2 text-xs font-semibold transition sm:text-sm ${
+                  !isIncome
+                    ? 'bg-rose-700 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-white/80'
+                }`}
+              >
+                Gasto
+              </button>
+              <button
+                type="button"
+                aria-pressed={isIncome}
+                disabled={createMutation.isPending}
+                onClick={() => handleSelectType('INCOME')}
+                className={`min-h-11 rounded-lg px-2 py-2 text-xs font-semibold transition sm:text-sm ${
+                  isIncome
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-white/80'
+                }`}
+              >
+                Ingreso
+              </button>
+              <button
+                type="button"
+                disabled
+                title="Disponible próximamente"
+                className="min-h-11 cursor-not-allowed rounded-lg px-2 py-2 text-xs font-medium text-slate-400 sm:text-sm"
+              >
+                Transferencia
+              </button>
+            </div>
+
             <div className="space-y-1.5">
               <label htmlFor="expense-amount" className="block text-sm font-medium text-slate-800">
-                Monto del gasto
+                {isIncome ? 'Monto del ingreso' : 'Monto del gasto'}
               </label>
               <div className="flex min-h-14 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20">
                 <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
@@ -283,15 +346,23 @@ export function NewTransactionPage() {
               control={control}
               render={({ field }) => (
                 <CategorySelector
-                  categories={expenseCategories}
+                  categories={availableCategories}
                   selectedCategoryId={field.value}
                   onChange={field.onChange}
-                  label="Categoría de gasto"
+                  label={isIncome ? 'Categoría de ingreso' : 'Categoría de gasto'}
                   error={errors.categoryId?.message}
                   disabled={createMutation.isPending}
                 />
               )}
             />
+            {!categoriesQuery.isLoading && availableCategories.length === 0 ? (
+              <p className="text-xs text-slate-600">
+                No tienes categorías de {isIncome ? 'ingreso' : 'gasto'}.{' '}
+                <Link to="/categorias" className="font-semibold text-teal-700 hover:underline">
+                  Crear categoría
+                </Link>
+              </p>
+            ) : null}
 
             <div className="space-y-1.5">
               <label htmlFor="expense-date" className="block text-sm font-medium text-slate-800">
@@ -324,7 +395,7 @@ export function NewTransactionPage() {
                 id="expense-note"
                 type="text"
                 maxLength={255}
-                placeholder="Ej: Almuerzo con el equipo"
+                placeholder={isIncome ? 'Ej: Pago de salario' : 'Ej: Almuerzo con el equipo'}
                 disabled={createMutation.isPending}
                 aria-invalid={Boolean(errors.note)}
                 aria-describedby={errors.note ? 'expense-note-error' : undefined}
@@ -355,9 +426,19 @@ export function NewTransactionPage() {
             <button
               type="submit"
               disabled={createMutation.isPending}
-              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              className={`min-h-11 w-full rounded-xl px-4 py-3 text-base font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${
+                isIncome
+                  ? 'bg-emerald-700 hover:bg-emerald-800 focus-visible:outline-emerald-700'
+                  : 'bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-700'
+              }`}
             >
-              {createMutation.isPending ? 'Guardando gasto…' : 'Guardar gasto'}
+              {createMutation.isPending
+                ? isIncome
+                  ? 'Guardando ingreso…'
+                  : 'Guardando gasto…'
+                : isIncome
+                  ? 'Guardar ingreso'
+                  : 'Guardar gasto'}
             </button>
           </form>
         )}

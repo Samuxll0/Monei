@@ -152,7 +152,7 @@ class TransactionExpenseIT extends AbstractTwoUserIntegrationTest {
                 ApiErrorResponse.class);
         assertThat(unauthenticated.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-        for (String disallowedType : List.of("INCOME", "TRANSFER")) {
+        for (String disallowedType : List.of("TRANSFER")) {
             ResponseEntity<ApiErrorResponse> typeResp = postTransaction(
                     userA.accessToken(),
                     Map.of(

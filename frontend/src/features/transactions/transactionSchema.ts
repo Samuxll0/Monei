@@ -5,13 +5,14 @@ const POSITIVE_AMOUNT_PATTERN = /^\d+([.,]\d{1,2})?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MIN_DATE = '2000-01-01';
 
-export function normalizeExpenseAmount(raw: string): string {
+export function normalizeTransactionAmount(raw: string): string {
   return raw.trim().replace(',', '.');
 }
 
-export const createExpenseSchema = z
+export const createTransactionSchema = z
   .object({
-    amount: z.string().trim().min(1, 'Ingresa el monto del gasto.'),
+    type: z.enum(['EXPENSE', 'INCOME']),
+    amount: z.string().trim().min(1, 'Ingresa el monto del movimiento.'),
     accountId: z.number().nullable(),
     categoryId: z.number().nullable(),
     occurredOn: z.string().trim().regex(DATE_PATTERN, 'Selecciona una fecha válida.'),
@@ -26,7 +27,7 @@ export const createExpenseSchema = z
         message: 'Ingresa un monto válido mayor a 0 con máximo dos decimales.',
       });
     } else {
-      const normalized = normalizeExpenseAmount(values.amount);
+      const normalized = normalizeTransactionAmount(values.amount);
       const integerPart = normalized.split('.')[0] ?? '';
       if (Number(normalized) <= 0) {
         ctx.addIssue({
@@ -47,7 +48,7 @@ export const createExpenseSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['accountId'],
-        message: 'Elige una cuenta de origen.',
+        message: 'Elige una cuenta.',
       });
     }
 
@@ -55,7 +56,7 @@ export const createExpenseSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['categoryId'],
-        message: 'Elige una categoría para el gasto.',
+        message: 'Elige una categoría.',
       });
     }
 
@@ -71,4 +72,4 @@ export const createExpenseSchema = z
     }
   });
 
-export type CreateExpenseFormValues = z.infer<typeof createExpenseSchema>;
+export type CreateTransactionFormValues = z.infer<typeof createTransactionSchema>;

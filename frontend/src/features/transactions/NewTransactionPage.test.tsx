@@ -77,6 +77,20 @@ const EXPENSE_CATEGORIES_FIXTURE: CategoryItem[] = [
   },
 ];
 
+const INCOME_CATEGORIES_FIXTURE: CategoryItem[] = [
+  {
+    id: 2,
+    name: 'Salario',
+    type: 'INCOME',
+    color: '#10B981',
+    icon: 'briefcase',
+    parentId: null,
+    isDefault: true,
+    transactionCount: 0,
+    children: [],
+  },
+];
+
 function renderAppAt(initialEntry: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -221,7 +235,7 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar gasto' }));
 
     expect(await screen.findByText('El monto debe ser mayor a 0.')).toBeInTheDocument();
-    expect(screen.getByText('Elige una categoría para el gasto.')).toBeInTheDocument();
+    expect(screen.getByText('Elige una categoría.')).toBeInTheDocument();
 
     await user.clear(amountInput);
     await user.type(amountInput, '15500,50');
@@ -323,7 +337,7 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
 
     renderAppAt('/cuentas');
 
-    const fab = await screen.findByRole('link', { name: 'Registrar gasto' });
+    const fab = await screen.findByRole('link', { name: 'Registrar movimiento' });
     await user.click(fab);
 
     const amountInput = await screen.findByLabelText('Monto del gasto');
@@ -336,5 +350,124 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
         'La cuenta seleccionada está archivada y no admite nuevos movimientos.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('permite cambiar a Ingreso, limpia la categoría previa, cambia el botón principal y muestra + con color de ingreso en /movimientos', async () => {
+    const user = userEvent.setup();
+    const today = getTodayBogotaDate();
+    let capturedBody: Record<string, unknown> | null = null;
+    const savedTransactions: PagedTransactionsResponse['content'] = [];
+
+    mockAuthenticatedFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(JSON.stringify(ACCOUNTS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=EXPENSE' && method === 'GET') {
+        return new Response(JSON.stringify(EXPENSE_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=INCOME' && method === 'GET') {
+        return new Response(JSON.stringify(INCOME_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/tags') && method === 'GET') {
+        return new Response(JSON.stringify([{ id: 9, name: 'nomina' }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/transactions' && method === 'POST') {
+        capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        const created = {
+          id: 105,
+          type: 'INCOME' as const,
+          accountId: 20,
+          accountName: 'Efectivo',
+          accountBalance: 1350000.5,
+          categoryId: 2,
+          categoryName: 'Salario',
+          categoryColor: '#10B981',
+          categoryIcon: 'briefcase',
+          amount: 1250000.5,
+          currency: 'COP' as const,
+          occurredOn: today,
+          note: 'Pago quincena',
+          source: 'APP' as const,
+          tags: [{ id: 9, name: 'nomina' }],
+          createdAt: '2026-04-02T14:00:00Z',
+        };
+        savedTransactions.push(created);
+        return new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/transactions?') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            content: savedTransactions,
+            page: 0,
+            size: 20,
+            totalElements: savedTransactions.length,
+            hasNext: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAppAt('/movimientos/nuevo');
+
+    const expenseSelect = (await screen.findByLabelText('Categoría de gasto')) as HTMLSelectElement;
+    await user.selectOptions(expenseSelect, '1');
+    expect(expenseSelect.value).toBe('1');
+
+    expect(screen.getByRole('button', { name: 'Transferencia' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Ingreso' }));
+
+    const incomeSelect = (await screen.findByLabelText('Categoría de ingreso')) as HTMLSelectElement;
+    expect(incomeSelect.value).toBe('');
+    expect(await screen.findByRole('option', { name: 'Salario' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Alimentación' })).not.toBeInTheDocument();
+
+    const submitButton = screen.getByRole('button', { name: 'Guardar ingreso' });
+    expect(submitButton.className).toContain('bg-emerald-700');
+
+    await user.type(screen.getByLabelText('Monto del ingreso'), '1250000,50');
+    await user.selectOptions(incomeSelect, '2');
+    await user.type(screen.getByLabelText('Nota (opcional)'), '  Pago quincena ');
+    await user.type(screen.getByLabelText('Etiquetas (opcional)'), 'nomina{enter}');
+
+    await user.click(submitButton);
+
+    await waitFor(() => {
+      expect(capturedBody).not.toBeNull();
+    });
+    expect(capturedBody).toEqual({
+      type: 'INCOME',
+      amount: '1250000.50',
+      accountId: 20,
+      categoryId: 2,
+      occurredOn: today,
+      note: 'Pago quincena',
+      tags: ['nomina'],
+    });
+
+    expect(await screen.findByText('Ingreso guardado correctamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Salario')).toBeInTheDocument();
+    const amountText = screen.getByText((content, element) => {
+      return element?.tagName === 'P' && content.startsWith('+');
+    });
+    expect(amountText.className).toContain('text-emerald-700');
   });
 });

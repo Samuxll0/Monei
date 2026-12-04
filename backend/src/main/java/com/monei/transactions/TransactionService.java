@@ -68,17 +68,17 @@ public class TransactionService {
     }
 
     /**
-     * Registra un gasto validando cuenta activa, categoría EXPENSE, monto, fecha y etiquetas en una sola transacción.
+     * Registra un gasto o ingreso validando cuenta activa, categoría compatible, monto, fecha y etiquetas en una sola transacción.
      */
     @Transactional
     public TransactionResponse createTransaction(Long userId, CreateTransactionRequest request) {
         if (request == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Revisa los datos enviados.");
         }
-        validateExpenseType(request.type());
+        validateSupportedType(request.type());
         BigDecimal amount = normalizeAndValidateAmount(request.amount());
         Account account = requireActiveAccount(userId, request.accountId());
-        Category category = requireExpenseCategory(userId, request.categoryId());
+        Category category = requireCategoryForType(userId, request.categoryId(), request.type());
         LocalDate occurredOn = validateOccurredOn(request.occurredOn());
         String note = normalizeAndValidateNote(request.note());
 
@@ -86,7 +86,7 @@ public class TransactionService {
                 userId,
                 account.getId(),
                 category.getId(),
-                TransactionType.EXPENSE,
+                request.type(),
                 null,
                 amount,
                 account.getCurrency(),
@@ -200,15 +200,15 @@ public class TransactionService {
         return byId;
     }
 
-    private void validateExpenseType(TransactionType type) {
+    private void validateSupportedType(TransactionType type) {
         if (type == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "El tipo de movimiento es obligatorio.");
         }
-        if (type != TransactionType.EXPENSE) {
+        if (type != TransactionType.EXPENSE && type != TransactionType.INCOME) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
                     "VALIDATION_ERROR",
-                    "Solo se permite registrar gastos (EXPENSE) en esta versión.");
+                    "Las transferencias aún no están disponibles en esta versión.");
         }
     }
 
@@ -243,24 +243,26 @@ public class TransactionService {
         return account;
     }
 
-    private Category requireExpenseCategory(Long userId, Long categoryId) {
+    private Category requireCategoryForType(Long userId, Long categoryId, TransactionType type) {
         if (categoryId == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "La categoría es obligatoria.");
         }
         Category category = categoryRepository.findByIdAndUserId(categoryId, userId)
                 .orElseThrow(() -> ApiException.notFound("Categoría no encontrada."));
-        if (category.getType() != CategoryType.EXPENSE) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "CATEGORY_TYPE_MISMATCH",
-                    "La categoría seleccionada no corresponde a un gasto.");
+        CategoryType expectedCategoryType =
+                type == TransactionType.INCOME ? CategoryType.INCOME : CategoryType.EXPENSE;
+        if (category.getType() != expectedCategoryType) {
+            String message = expectedCategoryType == CategoryType.INCOME
+                    ? "La categoría seleccionada no corresponde a un ingreso."
+                    : "La categoría seleccionada no corresponde a un gasto.";
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CATEGORY_TYPE_MISMATCH", message);
         }
         return category;
     }
 
     private LocalDate validateOccurredOn(LocalDate occurredOn) {
         if (occurredOn == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "La fecha del gasto es obligatoria.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "La fecha del movimiento es obligatoria.");
         }
         LocalDate today = LocalDate.now(clock.withZone(APP_ZONE));
         LocalDate maxAllowed = today.plusYears(1);

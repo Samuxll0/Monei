@@ -1429,6 +1429,74 @@
             "description": "Lista los movimientos paginados del usuario autenticado ordenados del más reciente al más antiguo."
           },
           "response": []
+        },
+        {
+          "name": "HU-5.2 - POST /api/v1/transactions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve el ingreso creado con tipo INCOME, saldo actualizado y etiquetas', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'type', 'accountId', 'accountName', 'accountBalance', 'categoryId', 'categoryName', 'amount', 'currency', 'occurredOn', 'note', 'source', 'tags');",
+                  "  pm.expect(body.type).to.eql('INCOME');",
+                  "  pm.expect(body.source).to.eql('APP');",
+                  "  pm.expect(body.tags).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"INCOME\",\n  \"amount\": 1500000.00,\n  \"accountId\": 1,\n  \"categoryId\": 7,\n  \"occurredOn\": \"2026-04-02\",\n  \"note\": \"Pago nómina\",\n  \"tags\": [\"nomina\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ]
+            },
+            "description": "Registra un ingreso (INCOME) aumentando el saldo de la cuenta activa y validando categoría de ingreso."
+          },
+          "response": []
         }
       ]
     }

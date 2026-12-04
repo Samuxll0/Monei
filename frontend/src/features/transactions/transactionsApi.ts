@@ -5,8 +5,8 @@ import { type TagItem } from '../tags/tagsApi';
 export type TransactionType = 'EXPENSE' | 'INCOME' | 'TRANSFER';
 export type TransactionSource = 'APP' | 'WHATSAPP' | 'RECURRING' | 'IMPORT';
 
-export interface CreateExpensePayload {
-  type: 'EXPENSE';
+export interface CreateTransactionPayload {
+  type: 'EXPENSE' | 'INCOME';
   amount: string;
   accountId: number;
   categoryId: number;
@@ -63,7 +63,7 @@ export function getMaxFutureBogotaDate(): string {
   return `${targetYear}-${targetMonth}-${targetDay}`;
 }
 
-export async function createExpense(payload: CreateExpensePayload): Promise<TransactionItem> {
+export async function createTransaction(payload: CreateTransactionPayload): Promise<TransactionItem> {
   return apiFetch<TransactionItem>('/api/v1/transactions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
