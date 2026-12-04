@@ -35,6 +35,17 @@ public class Transaction {
     @Column(name = "account_id", nullable = false, columnDefinition = "BIGINT UNSIGNED")
     private Long accountId;
 
+    @Column(name = "category_id", columnDefinition = "BIGINT UNSIGNED")
+    private Long categoryId;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "type", nullable = false, length = 20)
+    private TransactionType type = TransactionType.EXPENSE;
+
+    @Column(name = "to_account_id", columnDefinition = "BIGINT UNSIGNED")
+    private Long toAccountId;
+
     @Column(name = "amount", nullable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
@@ -46,6 +57,14 @@ public class Transaction {
     @Column(name = "occurred_on", nullable = false)
     private LocalDate occurredOn;
 
+    @Column(name = "note", length = 255)
+    private String note;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "source", nullable = false, length = 20)
+    private TransactionSource source = TransactionSource.APP;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -56,11 +75,51 @@ public class Transaction {
     }
 
     public Transaction(Long userId, Long accountId, BigDecimal amount, Currency currency, LocalDate occurredOn) {
+        this(userId, accountId, null, TransactionType.EXPENSE, null, amount, currency, occurredOn, null,
+                TransactionSource.APP);
+    }
+
+    public Transaction(
+            Long userId,
+            Long accountId,
+            Long categoryId,
+            TransactionType type,
+            Long toAccountId,
+            BigDecimal amount,
+            Currency currency,
+            LocalDate occurredOn,
+            String note,
+            TransactionSource source) {
         this.userId = userId;
         this.accountId = accountId;
+        this.categoryId = categoryId;
+        this.type = type;
+        this.toAccountId = toAccountId;
         this.amount = amount;
         this.currency = currency;
         this.occurredOn = occurredOn;
+        this.note = note;
+        this.source = source;
+    }
+
+    public Long getCategoryId() {
+        return categoryId;
+    }
+
+    public TransactionType getType() {
+        return type;
+    }
+
+    public Long getToAccountId() {
+        return toAccountId;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public TransactionSource getSource() {
+        return source;
     }
 
     @PrePersist

@@ -1,0 +1,367 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { Link, useNavigate } from 'react-router-dom';
+import { ApiRequestError } from '../../shared/api/httpClient';
+import {
+  ACCOUNTS_ARCHIVED_QUERY_KEY,
+  ACCOUNTS_QUERY_KEY,
+  formatCurrency,
+  listAccounts,
+} from '../accounts/accountsApi';
+import { ProfileMenu } from '../auth/ProfileMenu';
+import { CATEGORIES_QUERY_KEY, listCategories } from '../categories/categoriesApi';
+import { CategorySelector } from '../categories/CategorySelector';
+import { TagInput } from '../tags/TagInput';
+import { TAGS_QUERY_KEY } from '../tags/tagsApi';
+import {
+  createExpense,
+  getTodayBogotaDate,
+  TRANSACTIONS_QUERY_KEY,
+} from './transactionsApi';
+import {
+  type CreateExpenseFormValues,
+  createExpenseSchema,
+  normalizeExpenseAmount,
+} from './transactionSchema';
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return error.apiError?.message ?? 'No pudimos guardar el gasto. Intenta de nuevo.';
+  }
+  return 'No pudimos conectarnos con el servidor. Revisa tu conexión e intenta de nuevo.';
+}
+
+export function NewTransactionPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [serverError, setServerError] = useState<string | null>(null);
+
+  const accountsQuery = useQuery({
+    queryKey: ACCOUNTS_QUERY_KEY,
+    queryFn: () => listAccounts(false),
+  });
+
+  const categoriesQuery = useQuery({
+    queryKey: [...CATEGORIES_QUERY_KEY, 'EXPENSE'],
+    queryFn: () => listCategories('EXPENSE'),
+  });
+
+  const activeAccounts = useMemo(
+    () => accountsQuery.data?.accounts ?? [],
+    [accountsQuery.data?.accounts],
+  );
+  const expenseCategories = categoriesQuery.data ?? [];
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<CreateExpenseFormValues>({
+    resolver: zodResolver(createExpenseSchema),
+    defaultValues: {
+      amount: '',
+      accountId: null,
+      categoryId: null,
+      occurredOn: getTodayBogotaDate(),
+      note: '',
+      tags: [],
+    },
+  });
+
+  const selectedAccountId = watch('accountId');
+  const noteValue = watch('note');
+
+  useEffect(() => {
+    if (selectedAccountId !== null || activeAccounts.length === 0) {
+      return;
+    }
+    const defaultAccount = activeAccounts.find((account) => account.isDefault) ?? activeAccounts[0];
+    if (defaultAccount) {
+      setValue('accountId', defaultAccount.id, { shouldValidate: false });
+    }
+  }, [activeAccounts, selectedAccountId, setValue]);
+
+  const selectedAccount = activeAccounts.find((account) => account.id === selectedAccountId) ?? null;
+
+  const createMutation = useMutation({
+    mutationFn: createExpense,
+    onSuccess: async () => {
+      setServerError(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: TRANSACTIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: TAGS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
+      ]);
+      navigate('/movimientos', {
+        replace: true,
+        state: { toastMessage: 'Gasto guardado correctamente.' },
+      });
+    },
+    onError: (error) => {
+      setServerError(getErrorMessage(error));
+    },
+  });
+
+  const onSubmit = (values: CreateExpenseFormValues) => {
+    if (values.accountId === null || values.categoryId === null) {
+      return;
+    }
+    setServerError(null);
+    const trimmedNote = values.note.trim();
+    createMutation.mutate({
+      type: 'EXPENSE',
+      amount: normalizeExpenseAmount(values.amount),
+      accountId: values.accountId,
+      categoryId: values.categoryId,
+      occurredOn: values.occurredOn,
+      note: trimmedNote === '' ? undefined : trimmedNote,
+      tags: values.tags.length > 0 ? values.tags : undefined,
+    });
+  };
+
+  const isLoadingResources = accountsQuery.isLoading || categoriesQuery.isLoading;
+  const hasLoadError = accountsQuery.isError || categoriesQuery.isError;
+
+  return (
+    <main className="min-h-dvh bg-slate-50 text-slate-900">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-lg sm:py-10">
+        <header className="mb-6 flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <Link
+              to="/movimientos"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+            >
+              ← Movimientos
+            </Link>
+            <h1 className="text-2xl font-bold text-slate-900">Registrar gasto</h1>
+            <p className="text-sm text-slate-600">
+              Anota tu gasto rápido y mantén el saldo de tu cuenta al día.
+            </p>
+          </div>
+          <ProfileMenu />
+        </header>
+
+        {isLoadingResources ? (
+          <section
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <p className="text-base font-medium text-slate-800">Cargando cuentas y categorías…</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Preparamos tu formulario de registro rápido.
+            </p>
+          </section>
+        ) : hasLoadError ? (
+          <section
+            role="alert"
+            className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
+          >
+            <div className="space-y-1">
+              <p className="text-base font-semibold text-slate-900">
+                No pudimos cargar tus cuentas o categorías
+              </p>
+              <p className="text-sm text-slate-600">
+                Revisa tu conexión e intenta nuevamente.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void accountsQuery.refetch();
+                void categoriesQuery.refetch();
+              }}
+              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Reintentar
+            </button>
+          </section>
+        ) : activeAccounts.length === 0 ? (
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Necesitas al menos una cuenta activa
+            </h2>
+            <p className="text-sm text-slate-600">
+              Para registrar un gasto primero crea una cuenta de efectivo, banco o billetera.
+            </p>
+            <Link
+              to="/cuentas"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Crear mi primera cuenta
+            </Link>
+          </section>
+        ) : (
+          <form
+            noValidate
+            onSubmit={handleSubmit(onSubmit)}
+            className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            {serverError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              >
+                {serverError}
+              </div>
+            ) : null}
+
+            <div className="space-y-1.5">
+              <label htmlFor="expense-amount" className="block text-sm font-medium text-slate-800">
+                Monto del gasto
+              </label>
+              <div className="flex min-h-14 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20">
+                <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+                  {selectedAccount?.currency ?? 'COP'}
+                </span>
+                <input
+                  id="expense-amount"
+                  type="text"
+                  inputMode="decimal"
+                  autoFocus
+                  placeholder="0.00"
+                  disabled={createMutation.isPending}
+                  aria-invalid={Boolean(errors.amount)}
+                  aria-describedby={errors.amount ? 'expense-amount-error' : undefined}
+                  {...register('amount')}
+                  className="min-h-12 w-full bg-transparent text-right text-2xl font-bold tracking-tight text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+                />
+              </div>
+              {errors.amount ? (
+                <p id="expense-amount-error" className="text-xs font-medium text-red-700">
+                  {errors.amount.message}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="expense-account" className="block text-sm font-medium text-slate-800">
+                Cuenta
+              </label>
+              <Controller
+                name="accountId"
+                control={control}
+                render={({ field }) => (
+                  <select
+                    id="expense-account"
+                    value={field.value ?? ''}
+                    disabled={createMutation.isPending}
+                    aria-invalid={Boolean(errors.accountId)}
+                    aria-describedby={errors.accountId ? 'expense-account-error' : undefined}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      field.onChange(raw === '' ? null : Number(raw));
+                    }}
+                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
+                  >
+                    <option value="">Selecciona una cuenta</option>
+                    {activeAccounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.name} · {formatCurrency(account.balance, account.currency)}
+                        {account.isDefault ? ' (Principal)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              />
+              {errors.accountId ? (
+                <p id="expense-account-error" className="text-xs font-medium text-red-700">
+                  {errors.accountId.message}
+                </p>
+              ) : null}
+            </div>
+
+            <Controller
+              name="categoryId"
+              control={control}
+              render={({ field }) => (
+                <CategorySelector
+                  categories={expenseCategories}
+                  selectedCategoryId={field.value}
+                  onChange={field.onChange}
+                  label="Categoría de gasto"
+                  error={errors.categoryId?.message}
+                  disabled={createMutation.isPending}
+                />
+              )}
+            />
+
+            <div className="space-y-1.5">
+              <label htmlFor="expense-date" className="block text-sm font-medium text-slate-800">
+                Fecha
+              </label>
+              <input
+                id="expense-date"
+                type="date"
+                disabled={createMutation.isPending}
+                aria-invalid={Boolean(errors.occurredOn)}
+                aria-describedby={errors.occurredOn ? 'expense-date-error' : undefined}
+                {...register('occurredOn')}
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
+              />
+              {errors.occurredOn ? (
+                <p id="expense-date-error" className="text-xs font-medium text-red-700">
+                  {errors.occurredOn.message}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="expense-note" className="block text-sm font-medium text-slate-800">
+                  Nota (opcional)
+                </label>
+                <span className="text-xs text-slate-500">{noteValue.length}/255</span>
+              </div>
+              <input
+                id="expense-note"
+                type="text"
+                maxLength={255}
+                placeholder="Ej: Almuerzo con el equipo"
+                disabled={createMutation.isPending}
+                aria-invalid={Boolean(errors.note)}
+                aria-describedby={errors.note ? 'expense-note-error' : undefined}
+                {...register('note')}
+                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
+              />
+              {errors.note ? (
+                <p id="expense-note-error" className="text-xs font-medium text-red-700">
+                  {errors.note.message}
+                </p>
+              ) : null}
+            </div>
+
+            <Controller
+              name="tags"
+              control={control}
+              render={({ field }) => (
+                <TagInput
+                  value={field.value}
+                  onChange={field.onChange}
+                  label="Etiquetas (opcional)"
+                  error={errors.tags?.message}
+                  disabled={createMutation.isPending}
+                />
+              )}
+            />
+
+            <button
+              type="submit"
+              disabled={createMutation.isPending}
+              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+            >
+              {createMutation.isPending ? 'Guardando gasto…' : 'Guardar gasto'}
+            </button>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}

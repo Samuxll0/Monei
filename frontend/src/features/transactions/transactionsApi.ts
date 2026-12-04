@@ -1,0 +1,79 @@
+import { apiFetch } from '../../shared/api/httpClient';
+import { type CurrencyCode } from '../accounts/accountsApi';
+import { type TagItem } from '../tags/tagsApi';
+
+export type TransactionType = 'EXPENSE' | 'INCOME' | 'TRANSFER';
+export type TransactionSource = 'APP' | 'WHATSAPP' | 'RECURRING' | 'IMPORT';
+
+export interface CreateExpensePayload {
+  type: 'EXPENSE';
+  amount: string;
+  accountId: number;
+  categoryId: number;
+  occurredOn: string;
+  note?: string;
+  tags?: string[];
+}
+
+export interface TransactionItem {
+  id: number;
+  type: TransactionType;
+  accountId: number;
+  accountName: string | null;
+  accountBalance: number | null;
+  categoryId: number | null;
+  categoryName: string | null;
+  categoryColor: string | null;
+  categoryIcon: string | null;
+  amount: number;
+  currency: CurrencyCode;
+  occurredOn: string;
+  note: string | null;
+  source: TransactionSource;
+  tags: TagItem[];
+  createdAt: string | null;
+}
+
+export interface PagedTransactionsResponse {
+  content: TransactionItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  hasNext: boolean;
+}
+
+export const TRANSACTIONS_QUERY_KEY = ['transactions'] as const;
+
+export function getTodayBogotaDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+export function getMaxFutureBogotaDate(): string {
+  const today = getTodayBogotaDate();
+  const [year = 2000, month = 1, day = 1] = today.split('-').map(Number);
+  const nextYearDate = new Date(Date.UTC(year + 1, month - 1, day));
+  const targetYear = nextYearDate.getUTCFullYear();
+  const targetMonth = String(nextYearDate.getUTCMonth() + 1).padStart(2, '0');
+  const targetDay = String(nextYearDate.getUTCDate()).padStart(2, '0');
+  return `${targetYear}-${targetMonth}-${targetDay}`;
+}
+
+export async function createExpense(payload: CreateExpensePayload): Promise<TransactionItem> {
+  return apiFetch<TransactionItem>('/api/v1/transactions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function listTransactions(
+  page = 0,
+  size = 20,
+): Promise<PagedTransactionsResponse> {
+  return apiFetch<PagedTransactionsResponse>(`/api/v1/transactions?page=${page}&size=${size}`);
+}

@@ -191,12 +191,20 @@ export function AccountsPage() {
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-lg sm:py-10">
         <header className="mb-6 flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
-            >
-              ← Volver al inicio
-            </Link>
+            <div className="flex items-center gap-4">
+              <Link
+                to="/"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+              >
+                ← Volver al inicio
+              </Link>
+              <Link
+                to="/movimientos"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+              >
+                Movimientos →
+              </Link>
+            </div>
             <h1 className="text-2xl font-bold text-slate-900">Mis cuentas</h1>
             <p className="text-sm text-slate-600">
               Organiza tu efectivo, bancos, billeteras digitales y tarjetas.

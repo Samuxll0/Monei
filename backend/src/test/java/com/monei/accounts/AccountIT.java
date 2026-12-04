@@ -792,7 +792,7 @@ class AccountIT extends AbstractTwoUserIntegrationTest {
         AccountsListResponse activeList = getAccounts(userA.accessToken(), "/api/v1/accounts").getBody();
         assertThat(activeList).isNotNull();
         assertThat(activeList.accounts()).extracting(AccountWithBalanceResponse::name).containsExactly("Efectivo");
-        assertThat(activeList.summary().totalBalance()).isEqualByComparingTo("80000.00");
+        assertThat(activeList.summary().totalBalance()).isEqualByComparingTo("75000.00");
     }
 
     @Test

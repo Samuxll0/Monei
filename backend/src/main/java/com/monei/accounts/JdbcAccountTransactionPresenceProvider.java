@@ -24,9 +24,10 @@ public class JdbcAccountTransactionPresenceProvider implements AccountTransactio
     @Override
     public boolean hasTransactions(Long userId, Long accountId) {
         Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM transactions WHERE user_id = ? AND account_id = ?",
+                "SELECT COUNT(*) FROM transactions WHERE user_id = ? AND (account_id = ? OR to_account_id = ?)",
                 Integer.class,
                 userId,
+                accountId,
                 accountId);
         return count != null && count > 0;
     }
@@ -34,8 +35,13 @@ public class JdbcAccountTransactionPresenceProvider implements AccountTransactio
     @Override
     public Set<Long> findAccountIdsWithTransactions(Long userId) {
         List<Long> ids = jdbcTemplate.queryForList(
-                "SELECT DISTINCT account_id FROM transactions WHERE user_id = ?",
+                """
+                SELECT DISTINCT account_id FROM transactions WHERE user_id = ?
+                UNION
+                SELECT DISTINCT to_account_id FROM transactions WHERE user_id = ? AND to_account_id IS NOT NULL
+                """,
                 Long.class,
+                userId,
                 userId);
         return new HashSet<>(ids);
     }

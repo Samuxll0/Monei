@@ -1295,6 +1295,142 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Epica 05 - Registro de movimientos",
+      "item": [
+        {
+          "name": "HU-5.1 - POST /api/v1/transactions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve el gasto creado con tipo EXPENSE, saldo actualizado y etiquetas', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'type', 'accountId', 'accountName', 'accountBalance', 'categoryId', 'categoryName', 'amount', 'currency', 'occurredOn', 'note', 'source', 'tags');",
+                  "  pm.expect(body.type).to.eql('EXPENSE');",
+                  "  pm.expect(body.source).to.eql('APP');",
+                  "  pm.expect(body.tags).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"amount\": 15000.50,\n  \"accountId\": 1,\n  \"categoryId\": 1,\n  \"occurredOn\": \"2026-04-01\",\n  \"note\": \"Almuerzo corrientazo\",\n  \"tags\": [\"almuerzo\", \"trabajo\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ]
+            },
+            "description": "Registra un gasto (EXPENSE) validando cuenta activa, categoría EXPENSE, monto, fecha y etiquetas en una sola transacción."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-5.1 - GET /api/v1/transactions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve paginación estándar de movimientos', function () {",
+                  "  pm.expect(body).to.include.all.keys('content', 'page', 'size', 'totalElements', 'hasNext');",
+                  "  pm.expect(body.content).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Lista los movimientos paginados del usuario autenticado ordenados del más reciente al más antiguo."
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

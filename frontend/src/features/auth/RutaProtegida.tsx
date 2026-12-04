@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { QuickAddFab } from '../transactions/QuickAddFab';
 import { useAuth } from './useAuth';
 
 interface RutaProtegidaProps {
@@ -34,5 +35,10 @@ export function RutaProtegida({ children }: RutaProtegidaProps) {
     return <Navigate to="/login" replace state={{ from: requestedPath }} />;
   }
 
-  return <>{children ?? <Outlet />}</>;
+  return (
+    <>
+      {children ?? <Outlet />}
+      {location.pathname !== '/movimientos/nuevo' ? <QuickAddFab /> : null}
+    </>
+  );
 }

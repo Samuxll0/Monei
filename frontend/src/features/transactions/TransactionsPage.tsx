@@ -1,0 +1,216 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { formatCurrency } from '../accounts/accountsApi';
+import { ProfileMenu } from '../auth/ProfileMenu';
+import { CategoryIcon } from '../categories/CategoryIcon';
+import {
+  listTransactions,
+  type TransactionItem,
+  TRANSACTIONS_QUERY_KEY,
+} from './transactionsApi';
+
+const PAGE_SIZE = 20;
+
+interface LocationState {
+  toastMessage?: string;
+}
+
+export function TransactionsPage() {
+  const location = useLocation();
+  const [page, setPage] = useState(0);
+  const [dismissedToast, setDismissedToast] = useState(false);
+
+  const locationState = (location.state as LocationState | null) ?? null;
+  const toastMessage = !dismissedToast ? locationState?.toastMessage : undefined;
+
+  const transactionsQuery = useQuery({
+    queryKey: [...TRANSACTIONS_QUERY_KEY, page, PAGE_SIZE],
+    queryFn: () => listTransactions(page, PAGE_SIZE),
+  });
+
+  const transactions: TransactionItem[] = transactionsQuery.data?.content ?? [];
+  const totalElements = transactionsQuery.data?.totalElements ?? 0;
+  const hasNext = transactionsQuery.data?.hasNext ?? false;
+
+  return (
+    <main className="min-h-dvh bg-slate-50 pb-24 text-slate-900">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-lg sm:py-10">
+        <header className="mb-6 flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+            >
+              ← Volver al inicio
+            </Link>
+            <h1 className="text-2xl font-bold text-slate-900">Movimientos</h1>
+            <p className="text-sm text-slate-600">
+              Consulta tus gastos registrados y sigue el estado de tus cuentas.
+            </p>
+          </div>
+          <ProfileMenu />
+        </header>
+
+        {toastMessage ? (
+          <div
+            role="status"
+            className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+          >
+            <span>{toastMessage}</span>
+            <button
+              type="button"
+              onClick={() => setDismissedToast(true)}
+              aria-label="Cerrar notificación"
+              className="min-h-9 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              Cerrar
+            </button>
+          </div>
+        ) : null}
+
+        <div className="mb-5 grid grid-cols-2 gap-2">
+          <Link
+            to="/movimientos/nuevo"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            + Registrar gasto
+          </Link>
+          <Link
+            to="/cuentas"
+            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            Ver cuentas
+          </Link>
+        </div>
+
+        {transactionsQuery.isLoading ? (
+          <section
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <p className="text-base font-medium text-slate-800">Cargando tus movimientos…</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Estamos consultando tu historial reciente.
+            </p>
+          </section>
+        ) : transactionsQuery.isError ? (
+          <section
+            role="alert"
+            className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
+          >
+            <div className="space-y-1">
+              <p className="text-base font-semibold text-slate-900">
+                No pudimos cargar tus movimientos
+              </p>
+              <p className="text-sm text-slate-600">
+                Revisa tu conexión e intenta de nuevo.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void transactionsQuery.refetch()}
+              disabled={transactionsQuery.isFetching}
+              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+            >
+              {transactionsQuery.isFetching ? 'Reintentando…' : 'Reintentar'}
+            </button>
+          </section>
+        ) : transactions.length === 0 ? (
+          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Aún no tienes movimientos registrados
+            </h2>
+            <p className="text-sm text-slate-600">
+              Registra tu primer gasto para comenzar a ver en qué se va tu dinero.
+            </p>
+            <Link
+              to="/movimientos/nuevo"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Registrar mi primer gasto
+            </Link>
+          </section>
+        ) : (
+          <div className="space-y-4">
+            <p className="text-xs font-medium text-slate-500">
+              {totalElements === 1
+                ? '1 movimiento registrado'
+                : `${totalElements} movimientos registrados`}
+            </p>
+
+            <ul className="space-y-3">
+              {transactions.map((tx) => (
+                <li
+                  key={tx.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span
+                        className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
+                        style={{ backgroundColor: tx.categoryColor ?? '#0F766E' }}
+                      >
+                        <CategoryIcon icon={tx.categoryIcon ?? 'tag'} className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <p className="truncate text-base font-semibold text-slate-900">
+                          {tx.categoryName ?? 'Gasto'}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {tx.accountName ?? 'Cuenta'} · {tx.occurredOn}
+                        </p>
+                        {tx.note ? (
+                          <p className="text-sm text-slate-700">{tx.note}</p>
+                        ) : null}
+                        {tx.tags.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {tx.tags.map((tag) => (
+                              <span
+                                key={tag.id}
+                                className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                              >
+                                #{tag.name}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <p className="shrink-0 text-right text-base font-bold text-red-700">
+                      -{formatCurrency(tx.amount, tx.currency)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {page > 0 || hasNext ? (
+              <div className="flex items-center justify-between gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={page === 0}
+                  onClick={() => setPage((current) => Math.max(0, current - 1))}
+                  className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  Anterior
+                </button>
+                <span className="text-xs font-medium text-slate-600">Página {page + 1}</span>
+                <button
+                  type="button"
+                  disabled={!hasNext}
+                  onClick={() => setPage((current) => current + 1)}
+                  className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  Siguiente
+                </button>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

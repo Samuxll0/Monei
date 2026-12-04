@@ -124,6 +124,20 @@ export function HealthStatusPage() {
                   Categorías
                 </Link>
               </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  to="/movimientos"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                >
+                  Movimientos
+                </Link>
+                <Link
+                  to="/movimientos/nuevo"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-teal-700 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 transition hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                >
+                  + Registrar gasto
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-center gap-2">
