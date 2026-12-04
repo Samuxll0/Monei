@@ -75,6 +75,21 @@ export async function createTransaction(payload: CreateTransactionPayload): Prom
   });
 }
 
+export async function getTransaction(id: number): Promise<TransactionItem> {
+  return apiFetch<TransactionItem>(`/api/v1/transactions/${id}`);
+}
+
+export async function updateTransaction(
+  id: number,
+  payload: CreateTransactionPayload,
+): Promise<TransactionItem> {
+  return apiFetch<TransactionItem>(`/api/v1/transactions/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function listTransactions(
   page = 0,
   size = 20,

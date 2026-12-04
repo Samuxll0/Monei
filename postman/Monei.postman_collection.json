@@ -1565,6 +1565,125 @@
             "description": "Transfiere dinero entre dos cuentas activas del usuario con la misma moneda sin contar como gasto ni ingreso."
           },
           "response": []
+        },
+        {
+          "name": "HU-5.4 - GET /api/v1/transactions/{id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve el detalle del movimiento', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'type', 'accountId', 'amount', 'currency', 'occurredOn', 'tags');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions",
+                "1"
+              ]
+            },
+            "description": "Obtiene el detalle de un movimiento del usuario autenticado (404 si no existe o es ajeno)."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-5.4 - PUT /api/v1/transactions/{id}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Devuelve el movimiento actualizado y saldos recalculados', function () {",
+                  "  pm.expect(body).to.include.all.keys('id', 'type', 'accountId', 'accountBalance', 'amount', 'currency', 'occurredOn', 'tags');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"amount\": 25000.00,\n  \"accountId\": 1,\n  \"categoryId\": 2,\n  \"occurredOn\": \"2026-04-04\",\n  \"note\": \"Gasto corregido\",\n  \"tags\": [\"corregido\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/transactions/1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "transactions",
+                "1"
+              ]
+            },
+            "description": "Reemplaza un movimiento existente recalculando saldos de cuentas origen/destino y etiquetas en una sola transacción."
+          },
+          "response": []
         }
       ]
     }

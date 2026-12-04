@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import {
   ACCOUNTS_ARCHIVED_QUERY_KEY,
@@ -18,7 +18,9 @@ import { TAGS_QUERY_KEY } from '../tags/tagsApi';
 import {
   createTransaction,
   getTodayBogotaDate,
+  getTransaction,
   TRANSACTIONS_QUERY_KEY,
+  updateTransaction,
 } from './transactionsApi';
 import {
   type CreateTransactionFormValues,
@@ -34,24 +36,67 @@ function getErrorMessage(error: unknown): string {
 }
 
 export function NewTransactionPage() {
+  const { id: transactionIdParam } = useParams<{ id: string }>();
+  const isEditMode = transactionIdParam !== undefined;
+  const parsedTransactionId =
+    transactionIdParam !== undefined && /^\d+$/.test(transactionIdParam)
+      ? Number(transactionIdParam)
+      : null;
+  const hasInvalidIdParam = isEditMode && (parsedTransactionId === null || parsedTransactionId <= 0);
+
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
+  const hydratedIdRef = useRef<number | null>(null);
 
   const accountsQuery = useQuery({
-    queryKey: ACCOUNTS_QUERY_KEY,
-    queryFn: () => listAccounts(false),
+    queryKey: isEditMode ? ACCOUNTS_ARCHIVED_QUERY_KEY : ACCOUNTS_QUERY_KEY,
+    queryFn: () => listAccounts(isEditMode),
   });
 
-  const activeAccounts = useMemo(
+  const existingTransactionQuery = useQuery({
+    queryKey: [...TRANSACTIONS_QUERY_KEY, 'detail', parsedTransactionId],
+    queryFn: () => getTransaction(parsedTransactionId!),
+    enabled: isEditMode && !hasInvalidIdParam && parsedTransactionId !== null,
+    retry: false,
+  });
+
+  const allAccounts = useMemo(
     () => accountsQuery.data?.accounts ?? [],
     [accountsQuery.data?.accounts],
   );
+  const activeAccounts = useMemo(
+    () => allAccounts.filter((account) => !account.archived),
+    [allAccounts],
+  );
+
+  const existingTransaction = existingTransactionQuery.data;
+
+  const originAccountOptions = useMemo(() => {
+    if (!existingTransaction) {
+      return activeAccounts;
+    }
+    const originalOrigin = allAccounts.find(
+      (account) => account.id === existingTransaction.accountId && account.archived,
+    );
+    return originalOrigin ? [originalOrigin, ...activeAccounts] : activeAccounts;
+  }, [activeAccounts, allAccounts, existingTransaction]);
+
+  const destinationAccountOptions = useMemo(() => {
+    if (!existingTransaction || existingTransaction.toAccountId === null) {
+      return activeAccounts;
+    }
+    const originalDest = allAccounts.find(
+      (account) => account.id === existingTransaction.toAccountId && account.archived,
+    );
+    return originalDest ? [originalDest, ...activeAccounts] : activeAccounts;
+  }, [activeAccounts, allAccounts, existingTransaction]);
 
   const {
     register,
     control,
     handleSubmit,
+    reset,
     setValue,
     watch,
     formState: { errors },
@@ -69,6 +114,27 @@ export function NewTransactionPage() {
     },
   });
 
+  useEffect(() => {
+    hydratedIdRef.current = null;
+  }, [parsedTransactionId]);
+
+  useEffect(() => {
+    if (!isEditMode || !existingTransaction || hydratedIdRef.current === existingTransaction.id) {
+      return;
+    }
+    hydratedIdRef.current = existingTransaction.id;
+    reset({
+      type: existingTransaction.type,
+      amount: String(existingTransaction.amount),
+      accountId: existingTransaction.accountId,
+      toAccountId: existingTransaction.toAccountId,
+      categoryId: existingTransaction.categoryId,
+      occurredOn: existingTransaction.occurredOn,
+      note: existingTransaction.note ?? '',
+      tags: existingTransaction.tags.map((tag) => tag.name),
+    });
+  }, [existingTransaction, isEditMode, reset]);
+
   const selectedType = watch('type');
   const selectedAccountId = watch('accountId');
   const noteValue = watch('note');
@@ -85,16 +151,16 @@ export function NewTransactionPage() {
   const availableCategories = categoriesQuery.data ?? [];
 
   useEffect(() => {
-    if (selectedAccountId !== null || activeAccounts.length === 0) {
+    if (isEditMode || selectedAccountId !== null || activeAccounts.length === 0) {
       return;
     }
     const defaultAccount = activeAccounts.find((account) => account.isDefault) ?? activeAccounts[0];
     if (defaultAccount) {
       setValue('accountId', defaultAccount.id, { shouldValidate: false });
     }
-  }, [activeAccounts, selectedAccountId, setValue]);
+  }, [activeAccounts, isEditMode, selectedAccountId, setValue]);
 
-  const selectedAccount = activeAccounts.find((account) => account.id === selectedAccountId) ?? null;
+  const selectedAccount = allAccounts.find((account) => account.id === selectedAccountId) ?? null;
 
   const handleSelectType = (nextType: 'EXPENSE' | 'INCOME' | 'TRANSFER') => {
     if (nextType === selectedType) {
@@ -117,7 +183,10 @@ export function NewTransactionPage() {
   };
 
   const createMutation = useMutation({
-    mutationFn: createTransaction,
+    mutationFn: (payload: Parameters<typeof createTransaction>[0]) =>
+      isEditMode && parsedTransactionId !== null
+        ? updateTransaction(parsedTransactionId, payload)
+        : createTransaction(payload),
     onSuccess: async (saved) => {
       setServerError(null);
       await Promise.all([
@@ -127,8 +196,9 @@ export function NewTransactionPage() {
         queryClient.invalidateQueries({ queryKey: TAGS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
       ]);
-      const toastMessage =
-        saved.type === 'TRANSFER'
+      const toastMessage = isEditMode
+        ? 'Movimiento actualizado correctamente.'
+        : saved.type === 'TRANSFER'
           ? 'Transferencia guardada correctamente.'
           : saved.type === 'INCOME'
             ? 'Ingreso guardado correctamente.'
@@ -164,13 +234,25 @@ export function NewTransactionPage() {
       categoryId: values.type === 'TRANSFER' ? undefined : (values.categoryId ?? undefined),
       occurredOn: values.occurredOn,
       note: trimmedNote === '' ? undefined : trimmedNote,
-      tags: values.tags.length > 0 ? values.tags : undefined,
+      tags: isEditMode ? values.tags : values.tags.length > 0 ? values.tags : undefined,
     });
   };
 
   const isLoadingResources =
-    accountsQuery.isLoading || (!isTransfer && categoriesQuery.isLoading);
-  const hasLoadError = accountsQuery.isError || (!isTransfer && categoriesQuery.isError);
+    accountsQuery.isLoading ||
+    (isEditMode && existingTransactionQuery.isLoading) ||
+    (!isTransfer && categoriesQuery.isLoading);
+  const isNotFoundError =
+    hasInvalidIdParam ||
+    (isEditMode &&
+      existingTransactionQuery.isError &&
+      existingTransactionQuery.error instanceof ApiRequestError &&
+      existingTransactionQuery.error.status === 404);
+  const hasLoadError =
+    !isNotFoundError &&
+    (accountsQuery.isError ||
+      (isEditMode && existingTransactionQuery.isError) ||
+      (!isTransfer && categoriesQuery.isError));
 
   return (
     <main className="min-h-dvh bg-slate-50 text-slate-900">
@@ -184,18 +266,22 @@ export function NewTransactionPage() {
               ← Movimientos
             </Link>
             <h1 className="text-2xl font-bold text-slate-900">
-              {isTransfer
-                ? 'Registrar transferencia'
-                : isIncome
-                  ? 'Registrar ingreso'
-                  : 'Registrar gasto'}
+              {isEditMode
+                ? 'Editar movimiento'
+                : isTransfer
+                  ? 'Registrar transferencia'
+                  : isIncome
+                    ? 'Registrar ingreso'
+                    : 'Registrar gasto'}
             </h1>
             <p className="text-sm text-slate-600">
-              {isTransfer
-                ? 'Mueve dinero entre tus cuentas sin alterar tus gastos ni ingresos.'
-                : isIncome
-                  ? 'Registra lo que recibes y actualiza el saldo de tu cuenta.'
-                  : 'Anota tu gasto rápido y mantén el saldo de tu cuenta al día.'}
+              {isEditMode
+                ? 'Actualiza los datos del movimiento y recalcularemos tus saldos automáticamente.'
+                : isTransfer
+                  ? 'Mueve dinero entre tus cuentas sin alterar tus gastos ni ingresos.'
+                  : isIncome
+                    ? 'Registra lo que recibes y actualiza el saldo de tu cuenta.'
+                    : 'Anota tu gasto rápido y mantén el saldo de tu cuenta al día.'}
             </p>
           </div>
           <ProfileMenu />
@@ -207,10 +293,32 @@ export function NewTransactionPage() {
             aria-live="polite"
             className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           >
-            <p className="text-base font-medium text-slate-800">Cargando cuentas y categorías…</p>
-            <p className="mt-1 text-sm text-slate-500">
-              Preparamos tu formulario de registro rápido.
+            <p className="text-base font-medium text-slate-800">
+              {isEditMode ? 'Cargando movimiento…' : 'Cargando cuentas y categorías…'}
             </p>
+            <p className="mt-1 text-sm text-slate-500">
+              {isEditMode
+                ? 'Estamos consultando los datos actuales del movimiento.'
+                : 'Preparamos tu formulario de registro rápido.'}
+            </p>
+          </section>
+        ) : isNotFoundError ? (
+          <section
+            role="alert"
+            className="space-y-4 rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm"
+          >
+            <h2 className="text-lg font-semibold text-slate-900">
+              No encontramos este movimiento
+            </h2>
+            <p className="text-sm text-slate-600">
+              Es posible que haya sido eliminado o que no pertenezca a tu cuenta.
+            </p>
+            <Link
+              to="/movimientos"
+              className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            >
+              Volver a movimientos
+            </Link>
           </section>
         ) : hasLoadError ? (
           <section
@@ -219,7 +327,9 @@ export function NewTransactionPage() {
           >
             <div className="space-y-1">
               <p className="text-base font-semibold text-slate-900">
-                No pudimos cargar tus cuentas o categorías
+                {isEditMode
+                  ? 'No pudimos cargar el movimiento'
+                  : 'No pudimos cargar tus cuentas o categorías'}
               </p>
               <p className="text-sm text-slate-600">
                 Revisa tu conexión e intenta nuevamente.
@@ -229,6 +339,9 @@ export function NewTransactionPage() {
               type="button"
               onClick={() => {
                 void accountsQuery.refetch();
+                if (isEditMode) {
+                  void existingTransactionQuery.refetch();
+                }
                 void categoriesQuery.refetch();
               }}
               className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
@@ -236,7 +349,7 @@ export function NewTransactionPage() {
               Reintentar
             </button>
           </section>
-        ) : activeAccounts.length === 0 ? (
+        ) : originAccountOptions.length === 0 ? (
           <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
             <h2 className="text-lg font-semibold text-slate-900">
               Necesitas al menos una cuenta activa
@@ -382,10 +495,11 @@ export function NewTransactionPage() {
                     className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
                   >
                     <option value="">Selecciona una cuenta</option>
-                    {activeAccounts.map((account) => (
+                    {originAccountOptions.map((account) => (
                       <option key={account.id} value={account.id}>
                         {account.name} · {formatCurrency(account.balance, account.currency)}
                         {account.isDefault ? ' (Principal)' : ''}
+                        {account.archived ? ' (Archivada)' : ''}
                       </option>
                     ))}
                   </select>
@@ -423,9 +537,10 @@ export function NewTransactionPage() {
                       className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20 disabled:opacity-60"
                     >
                       <option value="">Selecciona cuenta destino</option>
-                      {activeAccounts.map((account) => (
+                      {destinationAccountOptions.map((account) => (
                         <option key={account.id} value={account.id}>
                           {account.name} · {formatCurrency(account.balance, account.currency)} ({account.currency})
+                          {account.archived ? ' (Archivada)' : ''}
                         </option>
                       ))}
                     </select>
@@ -540,17 +655,21 @@ export function NewTransactionPage() {
                     : 'bg-rose-700 hover:bg-rose-800 focus-visible:outline-rose-700'
               }`}
             >
-              {createMutation.isPending
-                ? isTransfer
-                  ? 'Guardando transferencia…'
-                  : isIncome
-                    ? 'Guardando ingreso…'
-                    : 'Guardando gasto…'
-                : isTransfer
-                  ? 'Guardar transferencia'
-                  : isIncome
-                    ? 'Guardar ingreso'
-                    : 'Guardar gasto'}
+              {isEditMode
+                ? createMutation.isPending
+                  ? 'Guardando cambios…'
+                  : 'Guardar cambios'
+                : createMutation.isPending
+                  ? isTransfer
+                    ? 'Guardando transferencia…'
+                    : isIncome
+                      ? 'Guardando ingreso…'
+                      : 'Guardando gasto…'
+                  : isTransfer
+                    ? 'Guardar transferencia'
+                    : isIncome
+                      ? 'Guardar ingreso'
+                      : 'Guardar gasto'}
             </button>
               </>
             )}

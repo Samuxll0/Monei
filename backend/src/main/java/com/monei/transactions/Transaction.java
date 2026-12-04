@@ -122,6 +122,25 @@ public class Transaction {
         return source;
     }
 
+    public void update(
+            Long accountId,
+            Long categoryId,
+            TransactionType type,
+            Long toAccountId,
+            BigDecimal amount,
+            Currency currency,
+            LocalDate occurredOn,
+            String note) {
+        this.accountId = accountId;
+        this.categoryId = categoryId;
+        this.type = type;
+        this.toAccountId = toAccountId;
+        this.amount = amount;
+        this.currency = currency;
+        this.occurredOn = occurredOn;
+        this.note = note;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

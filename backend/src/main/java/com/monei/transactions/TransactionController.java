@@ -7,7 +7,9 @@ import com.monei.transactions.dto.TransactionResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -43,5 +45,19 @@ public class TransactionController {
             @RequestParam(name = "size", defaultValue = "20") int size) {
         Long userId = currentUserProvider.requireUserId();
         return ResponseEntity.ok(transactionService.listTransactions(userId, page, size));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<TransactionResponse> getTransaction(@PathVariable Long id) {
+        Long userId = currentUserProvider.requireUserId();
+        return ResponseEntity.ok(transactionService.getTransactionById(userId, id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<TransactionResponse> updateTransaction(
+            @PathVariable Long id,
+            @RequestBody(required = false) CreateTransactionRequest request) {
+        Long userId = currentUserProvider.requireUserId();
+        return ResponseEntity.ok(transactionService.updateTransaction(userId, id, request));
     }
 }

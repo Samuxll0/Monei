@@ -72,16 +72,58 @@ public class TransactionService {
      */
     @Transactional
     public TransactionResponse createTransaction(Long userId, CreateTransactionRequest request) {
+        return persistTransaction(userId, null, request, false);
+    }
+
+    /**
+     * Reemplaza un movimiento existente validando pertenencia, saldos, conversión entre tipos y etiquetas en una sola transacción.
+     */
+    @Transactional
+    public TransactionResponse updateTransaction(Long userId, Long transactionId, CreateTransactionRequest request) {
+        Transaction existing = transactionRepository.findByIdAndUserId(transactionId, userId)
+                .orElseThrow(() -> ApiException.notFound("Movimiento no encontrado."));
+        return persistTransaction(userId, existing, request, true);
+    }
+
+    /**
+     * Obtiene el detalle de un movimiento del usuario autenticado.
+     */
+    @Transactional(readOnly = true)
+    public TransactionResponse getTransactionById(Long userId, Long transactionId) {
+        Transaction tx = transactionRepository.findByIdAndUserId(transactionId, userId)
+                .orElseThrow(() -> ApiException.notFound("Movimiento no encontrado."));
+
+        List<Account> userAccounts = accountRepository.findAllByUserId(userId);
+        Map<Long, Account> accountsById = userAccounts.stream()
+                .collect(Collectors.toMap(Account::getId, Function.identity()));
+        Map<Long, BigDecimal> balancesByAccountId =
+                accountBalanceService.calculateBalancesByAccountId(userId, userAccounts);
+        Map<Long, CategoryResponse> categoriesById = tx.getCategoryId() == null
+                ? Map.of()
+                : categoryRepository.findByIdAndUserId(tx.getCategoryId(), userId)
+                        .map(category -> Map.of(category.getId(), CategoryResponse.from(category)))
+                        .orElseGet(Map::of);
+
+        return toResponse(tx, userId, accountsById, balancesByAccountId, categoriesById);
+    }
+
+    private TransactionResponse persistTransaction(
+            Long userId,
+            Transaction existing,
+            CreateTransactionRequest request,
+            boolean replaceTags) {
         if (request == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Revisa los datos enviados.");
         }
         validateSupportedType(request.type());
         BigDecimal amount = normalizeAndValidateAmount(request.amount());
-        Account account = requireActiveAccount(userId, request.accountId());
+        Long allowedArchivedOriginId = existing == null ? null : existing.getAccountId();
+        Long allowedArchivedDestId = existing == null ? null : existing.getToAccountId();
+        Account account = requireAccountForMutation(userId, request.accountId(), allowedArchivedOriginId);
         String note = normalizeAndValidateNote(request.note());
 
         if (request.type() == TransactionType.TRANSFER) {
-            return createTransfer(userId, request, amount, account, note);
+            return persistTransfer(userId, existing, request, amount, account, allowedArchivedDestId, note, replaceTags);
         }
 
         if (request.toAccountId() != null) {
@@ -94,19 +136,34 @@ public class TransactionService {
         Category category = requireCategoryForType(userId, request.categoryId(), request.type());
         LocalDate occurredOn = validateOccurredOn(request.occurredOn());
 
-        Transaction saved = transactionRepository.saveAndFlush(new Transaction(
-                userId,
-                account.getId(),
-                category.getId(),
-                request.type(),
-                null,
-                amount,
-                account.getCurrency(),
-                occurredOn,
-                note,
-                TransactionSource.APP));
+        Transaction target;
+        if (existing == null) {
+            target = new Transaction(
+                    userId,
+                    account.getId(),
+                    category.getId(),
+                    request.type(),
+                    null,
+                    amount,
+                    account.getCurrency(),
+                    occurredOn,
+                    note,
+                    TransactionSource.APP);
+        } else {
+            existing.update(
+                    account.getId(),
+                    category.getId(),
+                    request.type(),
+                    null,
+                    amount,
+                    account.getCurrency(),
+                    occurredOn,
+                    note);
+            target = existing;
+        }
 
-        if (request.tags() != null && !request.tags().isEmpty()) {
+        Transaction saved = transactionRepository.saveAndFlush(target);
+        if (replaceTags || (request.tags() != null && !request.tags().isEmpty())) {
             tagService.attachTagsToTransaction(userId, saved.getId(), request.tags());
         }
 
@@ -137,12 +194,15 @@ public class TransactionService {
                 saved.getCreatedAt());
     }
 
-    private TransactionResponse createTransfer(
+    private TransactionResponse persistTransfer(
             Long userId,
+            Transaction existing,
             CreateTransactionRequest request,
             BigDecimal amount,
             Account originAccount,
-            String note) {
+            Long allowedArchivedDestId,
+            String note,
+            boolean replaceTags) {
         if (request.categoryId() != null) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -155,7 +215,7 @@ public class TransactionService {
                     "VALIDATION_ERROR",
                     "La cuenta de destino es obligatoria.");
         }
-        Account destinationAccount = requireActiveAccount(userId, request.toAccountId());
+        Account destinationAccount = requireAccountForMutation(userId, request.toAccountId(), allowedArchivedDestId);
         if (originAccount.getId().equals(destinationAccount.getId())) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -172,19 +232,34 @@ public class TransactionService {
         LocalDate occurredOn = validateOccurredOn(
                 request.occurredOn() != null ? request.occurredOn() : LocalDate.now(clock.withZone(APP_ZONE)));
 
-        Transaction saved = transactionRepository.saveAndFlush(new Transaction(
-                userId,
-                originAccount.getId(),
-                null,
-                TransactionType.TRANSFER,
-                destinationAccount.getId(),
-                amount,
-                originAccount.getCurrency(),
-                occurredOn,
-                note,
-                TransactionSource.APP));
+        Transaction target;
+        if (existing == null) {
+            target = new Transaction(
+                    userId,
+                    originAccount.getId(),
+                    null,
+                    TransactionType.TRANSFER,
+                    destinationAccount.getId(),
+                    amount,
+                    originAccount.getCurrency(),
+                    occurredOn,
+                    note,
+                    TransactionSource.APP);
+        } else {
+            existing.update(
+                    originAccount.getId(),
+                    null,
+                    TransactionType.TRANSFER,
+                    destinationAccount.getId(),
+                    amount,
+                    originAccount.getCurrency(),
+                    occurredOn,
+                    note);
+            target = existing;
+        }
 
-        if (request.tags() != null && !request.tags().isEmpty()) {
+        Transaction saved = transactionRepository.saveAndFlush(target);
+        if (replaceTags || (request.tags() != null && !request.tags().isEmpty())) {
             tagService.attachTagsToTransaction(userId, saved.getId(), request.tags());
         }
 
@@ -321,13 +396,13 @@ public class TransactionService {
         return stripped.setScale(2, RoundingMode.UNNECESSARY);
     }
 
-    private Account requireActiveAccount(Long userId, Long accountId) {
+    private Account requireAccountForMutation(Long userId, Long accountId, Long allowedArchivedAccountId) {
         if (accountId == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "La cuenta es obligatoria.");
         }
         Account account = accountRepository.findByIdAndUserId(accountId, userId)
                 .orElseThrow(() -> ApiException.notFound("Cuenta no encontrada."));
-        if (account.isArchived()) {
+        if (account.isArchived() && !account.getId().equals(allowedArchivedAccountId)) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
                     "ACCOUNT_ARCHIVED",

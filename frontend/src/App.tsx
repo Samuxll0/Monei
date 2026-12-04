@@ -29,6 +29,7 @@ export function App() {
               <Route path="/categorias" element={<CategoriesPage />} />
               <Route path="/movimientos" element={<TransactionsPage />} />
               <Route path="/movimientos/nuevo" element={<NewTransactionPage />} />
+              <Route path="/movimientos/:id/editar" element={<NewTransactionPage />} />
               <Route path="/perfil" element={<ProfilePage />} />
             </Route>
             <Route path="/login" element={<LoginPage />} />

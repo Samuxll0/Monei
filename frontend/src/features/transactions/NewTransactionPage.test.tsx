@@ -105,6 +105,7 @@ function renderAppAt(initialEntry: string) {
               <Route path="/cuentas" element={<AccountsPage />} />
               <Route path="/movimientos" element={<TransactionsPage />} />
               <Route path="/movimientos/nuevo" element={<NewTransactionPage />} />
+              <Route path="/movimientos/:id/editar" element={<NewTransactionPage />} />
             </Route>
             <Route path="/login" element={<h1>Inicia sesión</h1>} />
           </Routes>
@@ -641,5 +642,178 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Gasto' }));
     expect(await screen.findByLabelText('Categoría de gasto')).toBeInTheDocument();
+  });
+
+  it('navega desde Editar en /movimientos, precarga datos, permite cambiar tipo y guarda con PUT', async () => {
+    const user = userEvent.setup();
+    let capturedPutBody: Record<string, unknown> | null = null;
+    const existingItem = {
+      id: 99,
+      type: 'EXPENSE' as const,
+      accountId: 20,
+      accountName: 'Efectivo',
+      accountBalance: 85000,
+      toAccountId: null,
+      toAccountName: null,
+      toAccountBalance: null,
+      categoryId: 1,
+      categoryName: 'Alimentación',
+      categoryColor: '#F97316',
+      categoryIcon: 'utensils',
+      amount: 15000,
+      currency: 'COP' as const,
+      occurredOn: '2026-04-01',
+      note: 'Almuerzo original',
+      source: 'APP' as const,
+      tags: [{ id: 7, name: 'almuerzo' }],
+      createdAt: '2026-04-01T12:00:00Z',
+    };
+    let listedItem = { ...existingItem };
+
+    mockAuthenticatedFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/v1/accounts') && method === 'GET') {
+        return new Response(JSON.stringify(ACCOUNTS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=EXPENSE' && method === 'GET') {
+        return new Response(JSON.stringify(EXPENSE_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=INCOME' && method === 'GET') {
+        return new Response(JSON.stringify(INCOME_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/tags') && method === 'GET') {
+        return new Response(JSON.stringify([{ id: 7, name: 'almuerzo' }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/transactions?') && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            content: [listedItem],
+            page: 0,
+            size: 20,
+            totalElements: 1,
+            hasNext: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/transactions/99' && method === 'GET') {
+        return new Response(JSON.stringify(existingItem), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/transactions/99' && method === 'PUT') {
+        capturedPutBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        listedItem = {
+          ...existingItem,
+          type: 'INCOME' as unknown as typeof existingItem.type,
+          categoryId: 2,
+          categoryName: 'Salario',
+          categoryColor: '#10B981',
+          categoryIcon: 'briefcase',
+          amount: 45000,
+          note: 'Reembolso editado',
+          tags: [{ id: 7, name: 'almuerzo' }],
+        };
+        return new Response(JSON.stringify(listedItem), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAppAt('/movimientos');
+
+    const editLink = await screen.findByRole('link', { name: 'Editar movimiento Alimentación' });
+    await user.click(editLink);
+
+    expect(await screen.findByRole('heading', { name: 'Editar movimiento' })).toBeInTheDocument();
+
+    const amountInput = (await screen.findByLabelText('Monto del gasto')) as HTMLInputElement;
+    expect(amountInput.value).toBe('15000');
+    expect((screen.getByLabelText('Nota (opcional)') as HTMLInputElement).value).toBe(
+      'Almuerzo original',
+    );
+    expect(screen.getByText('#almuerzo')).toBeInTheDocument();
+
+    await user.clear(amountInput);
+    await user.type(amountInput, '45000');
+    await user.click(screen.getByRole('button', { name: 'Ingreso' }));
+
+    const incomeSelect = (await screen.findByLabelText('Categoría de ingreso')) as HTMLSelectElement;
+    expect(incomeSelect.value).toBe('');
+    await user.selectOptions(incomeSelect, '2');
+
+    const noteInput = screen.getByLabelText('Nota (opcional)');
+    await user.clear(noteInput);
+    await user.type(noteInput, 'Reembolso editado');
+
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => {
+      expect(capturedPutBody).not.toBeNull();
+    });
+    expect(capturedPutBody).toEqual({
+      type: 'INCOME',
+      amount: '45000',
+      accountId: 20,
+      categoryId: 2,
+      occurredOn: '2026-04-01',
+      note: 'Reembolso editado',
+      tags: ['almuerzo'],
+    });
+
+    expect(await screen.findByText('Movimiento actualizado correctamente.')).toBeInTheDocument();
+    expect(await screen.findByText('Salario')).toBeInTheDocument();
+  });
+
+  it('muestra error claro cuando el movimiento a editar no existe (404)', async () => {
+    mockAuthenticatedFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url.startsWith('/api/v1/accounts') && method === 'GET') {
+        return new Response(JSON.stringify(ACCOUNTS_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/categories?type=EXPENSE' && method === 'GET') {
+        return new Response(JSON.stringify(EXPENSE_CATEGORIES_FIXTURE), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/transactions/999' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            code: 'NOT_FOUND',
+            message: 'Movimiento no encontrado.',
+            details: [],
+          }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAppAt('/movimientos/999/editar');
+
+    expect(await screen.findByText('No encontramos este movimiento')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a movimientos' })).toHaveAttribute(
+      'href',
+      '/movimientos',
+    );
   });
 });

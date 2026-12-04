@@ -35,10 +35,14 @@ export function RutaProtegida({ children }: RutaProtegidaProps) {
     return <Navigate to="/login" replace state={{ from: requestedPath }} />;
   }
 
+  const hideQuickAddFab =
+    location.pathname === '/movimientos/nuevo' ||
+    /^\/movimientos\/\d+\/editar$/.test(location.pathname);
+
   return (
     <>
       {children ?? <Outlet />}
-      {location.pathname !== '/movimientos/nuevo' ? <QuickAddFab /> : null}
+      {hideQuickAddFab ? null : <QuickAddFab />}
     </>
   );
 }

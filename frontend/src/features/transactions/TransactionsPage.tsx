@@ -205,18 +205,31 @@ export function TransactionsPage() {
                       </div>
                     </div>
 
-                    <p
-                      className={`shrink-0 text-right text-base font-bold ${
-                        tx.type === 'TRANSFER'
-                          ? 'text-slate-700'
-                          : tx.type === 'INCOME'
-                            ? 'text-emerald-700'
-                            : 'text-red-700'
-                      }`}
-                    >
-                      {tx.type === 'TRANSFER' ? '' : tx.type === 'INCOME' ? '+' : '-'}
-                      {formatCurrency(tx.amount, tx.currency)}
-                    </p>
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <p
+                        className={`text-right text-base font-bold ${
+                          tx.type === 'TRANSFER'
+                            ? 'text-slate-700'
+                            : tx.type === 'INCOME'
+                              ? 'text-emerald-700'
+                              : 'text-red-700'
+                        }`}
+                      >
+                        {tx.type === 'TRANSFER' ? '' : tx.type === 'INCOME' ? '+' : '-'}
+                        {formatCurrency(tx.amount, tx.currency)}
+                      </p>
+                      <Link
+                        to={`/movimientos/${tx.id}/editar`}
+                        aria-label={`Editar movimiento ${
+                          tx.type === 'TRANSFER'
+                            ? `${tx.accountName ?? 'Cuenta'} → ${tx.toAccountName ?? 'Cuenta'}`
+                            : (tx.categoryName ?? (tx.type === 'INCOME' ? 'Ingreso' : 'Gasto'))
+                        }`}
+                        className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                      >
+                        Editar
+                      </Link>
+                    </div>
                   </div>
                 </li>
               ))}
