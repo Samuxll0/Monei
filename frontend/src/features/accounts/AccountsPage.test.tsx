@@ -180,7 +180,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
     renderAccountsPage();
 
     const summaryCard = await screen.findByRole('region', { name: 'Saldo total' });
-    expect(within(summaryCard).getByText(/999\.000,00/)).toBeInTheDocument();
+    expect(within(summaryCard).getByText(/999\.000(?!,\d)/)).toBeInTheDocument();
     expect(
       within(summaryCard).getByText(/El total incluye solo cuentas en COP/i),
     ).toBeInTheDocument();
@@ -189,7 +189,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
     expect(within(accountsList).getByText('Efectivo')).toBeInTheDocument();
     expect(within(accountsList).getByText('Predeterminada')).toBeInTheDocument();
 
-    const negativeAmount = within(accountsList).getByText(/-.*25\.000,00/);
+    const negativeAmount = within(accountsList).getByText(/-.*25\.000(?!,\d)/);
     expect(negativeAmount).toHaveClass('text-red-700');
     expect(within(accountsList).getByText('Saldo negativo')).toBeInTheDocument();
   });
@@ -563,7 +563,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
     const listRegion = screen.getByRole('region', { name: 'Listado de cuentas' });
     expect(within(listRegion).getByText('Cuenta Principal')).toBeInTheDocument();
     expect(within(listRegion).getByText(/Banco · COP/)).toBeInTheDocument();
-    expect(within(listRegion).getByText(/100\.000,00/)).toBeInTheDocument();
+    expect(within(listRegion).getByText(/100\.000(?!,\d)/)).toBeInTheDocument();
   });
 
   it('muestra error claro ante nombre duplicado (409) y fallo de red al editar', async () => {
@@ -792,7 +792,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
     ).toBeInTheDocument();
 
     const summaryCard = screen.getByRole('region', { name: 'Saldo total' });
-    expect(within(summaryCard).getByText(/50\.000,00/)).toBeInTheDocument();
+    expect(within(summaryCard).getByText(/50\.000(?!,\d)/)).toBeInTheDocument();
     const listRegion = screen.getByRole('region', { name: 'Listado de cuentas' });
     expect(within(listRegion).queryByText('Cuenta Principal')).not.toBeInTheDocument();
     expect(within(listRegion).getByText('Billetera')).toBeInTheDocument();
@@ -913,6 +913,6 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
       await screen.findByText('Cuenta «Efectivo» restaurada correctamente.'),
     ).toBeInTheDocument();
     const summaryCard = screen.getByRole('region', { name: 'Saldo total' });
-    expect(within(summaryCard).getByText(/100\.000,00/)).toBeInTheDocument();
+    expect(within(summaryCard).getByText(/100\.000(?!,\d)/)).toBeInTheDocument();
   });
 });

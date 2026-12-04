@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { MAX_MONEY_EXCLUSIVE_INTEGER_DIGITS } from '../../shared/money/formatMoney';
 import { getMaxFutureBogotaDate } from './transactionsApi';
 
-const POSITIVE_AMOUNT_PATTERN = /^\d+([.,]\d{1,2})?$/;
+const STRICT_POSITIVE_DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MIN_DATE = '2000-01-01';
 
@@ -21,26 +22,33 @@ export const createTransactionSchema = z
     tags: z.array(z.string()).max(10, 'Máximo 10 etiquetas por movimiento.'),
   })
   .superRefine((values, ctx) => {
-    if (!POSITIVE_AMOUNT_PATTERN.test(values.amount)) {
+    const normalized = normalizeTransactionAmount(values.amount);
+    if (!STRICT_POSITIVE_DECIMAL_PATTERN.test(normalized)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['amount'],
-        message: 'Ingresa un monto válido mayor a 0 con máximo dos decimales.',
+        message: 'Ingresa un monto válido sin letras, negativos ni notación científica.',
       });
     } else {
-      const normalized = normalizeTransactionAmount(values.amount);
-      const integerPart = normalized.split('.')[0] ?? '';
-      if (Number(normalized) <= 0) {
+      const [rawInteger = '0', fractionPart = ''] = normalized.split('.');
+      const significantInteger = rawInteger.replace(/^0+(?=\d)/, '');
+      if (fractionPart.length > 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['amount'],
+          message: 'El monto admite máximo 2 decimales.',
+        });
+      } else if (Number(normalized) <= 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['amount'],
           message: 'El monto debe ser mayor a 0.',
         });
-      } else if (integerPart.length > 17) {
+      } else if (significantInteger.length > MAX_MONEY_EXCLUSIVE_INTEGER_DIGITS) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['amount'],
-          message: 'El monto excede el máximo permitido.',
+          message: 'El monto debe ser menor a 1.000.000.000.000.',
         });
       }
     }

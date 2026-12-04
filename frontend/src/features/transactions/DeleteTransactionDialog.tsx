@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { formatCurrency } from '../accounts/accountsApi';
+import { MoneyText } from '../../shared/money/MoneyText';
 import { type TransactionItem } from './transactionsApi';
 
 interface DeleteTransactionDialogProps {
@@ -15,17 +15,6 @@ function getTransactionTitle(transaction: TransactionItem): string {
     return `${transaction.accountName ?? 'Cuenta'} → ${transaction.toAccountName ?? 'Cuenta'}`;
   }
   return transaction.categoryName ?? (transaction.type === 'INCOME' ? 'Ingreso' : 'Gasto');
-}
-
-function getFormattedSignedAmount(transaction: TransactionItem): string {
-  const formatted = formatCurrency(transaction.amount, transaction.currency);
-  if (transaction.type === 'INCOME') {
-    return `+${formatted}`;
-  }
-  if (transaction.type === 'EXPENSE') {
-    return `-${formatted}`;
-  }
-  return formatted;
 }
 
 export function DeleteTransactionDialog({
@@ -68,17 +57,12 @@ export function DeleteTransactionDialog({
             <span className="font-semibold text-slate-900">
               {getTransactionTitle(transaction)}
             </span>
-            <span
-              className={`font-bold ${
-                transaction.type === 'TRANSFER'
-                  ? 'text-slate-700'
-                  : transaction.type === 'INCOME'
-                    ? 'text-emerald-700'
-                    : 'text-red-700'
-              }`}
-            >
-              {getFormattedSignedAmount(transaction)}
-            </span>
+            <MoneyText
+              amount={transaction.amount}
+              currency={transaction.currency}
+              type={transaction.type}
+              className="font-bold"
+            />
           </div>
           <p className="text-xs text-slate-500">
             {transaction.type === 'TRANSFER'

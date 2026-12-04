@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
+import { formatMoney } from '../../shared/money/formatMoney';
+import { MoneyInput } from '../../shared/money/MoneyInput';
 import {
   ACCOUNTS_ARCHIVED_QUERY_KEY,
   ACCOUNTS_QUERY_KEY,
-  formatCurrency,
   listAccounts,
 } from '../accounts/accountsApi';
 import { ProfileMenu } from '../auth/ProfileMenu';
@@ -467,37 +468,29 @@ export function NewTransactionPage() {
               </div>
             ) : (
               <>
-            <div className="space-y-1.5">
-              <label htmlFor="expense-amount" className="block text-sm font-medium text-slate-800">
-                {isTransfer
-                  ? 'Monto a transferir'
-                  : isIncome
-                    ? 'Monto del ingreso'
-                    : 'Monto del gasto'}
-              </label>
-              <div className="flex min-h-14 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20">
-                <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
-                  {selectedAccount?.currency ?? 'COP'}
-                </span>
-                <input
+            <Controller
+              name="amount"
+              control={control}
+              render={({ field }) => (
+                <MoneyInput
                   id="expense-amount"
-                  type="text"
-                  inputMode="decimal"
-                  autoFocus
-                  placeholder="0.00"
+                  label={
+                    isTransfer
+                      ? 'Monto a transferir'
+                      : isIncome
+                        ? 'Monto del ingreso'
+                        : 'Monto del gasto'
+                  }
+                  currency={selectedAccount?.currency ?? 'COP'}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={errors.amount?.message}
                   disabled={createMutation.isPending}
-                  aria-invalid={Boolean(errors.amount)}
-                  aria-describedby={errors.amount ? 'expense-amount-error' : undefined}
-                  {...register('amount')}
-                  className="min-h-12 w-full bg-transparent text-right text-2xl font-bold tracking-tight text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+                  autoFocus
                 />
-              </div>
-              {errors.amount ? (
-                <p id="expense-amount-error" className="text-xs font-medium text-red-700">
-                  {errors.amount.message}
-                </p>
-              ) : null}
-            </div>
+              )}
+            />
 
             <div className="space-y-1.5">
               <label htmlFor="expense-account" className="block text-sm font-medium text-slate-800">
@@ -522,7 +515,7 @@ export function NewTransactionPage() {
                     <option value="">Selecciona una cuenta</option>
                     {originAccountOptions.map((account) => (
                       <option key={account.id} value={account.id}>
-                        {account.name} · {formatCurrency(account.balance, account.currency)}
+                        {account.name} · {formatMoney(account.balance, account.currency)}
                         {account.isDefault ? ' (Principal)' : ''}
                         {account.archived ? ' (Archivada)' : ''}
                       </option>
@@ -564,7 +557,7 @@ export function NewTransactionPage() {
                       <option value="">Selecciona cuenta destino</option>
                       {destinationAccountOptions.map((account) => (
                         <option key={account.id} value={account.id}>
-                          {account.name} · {formatCurrency(account.balance, account.currency)} ({account.currency})
+                          {account.name} · {formatMoney(account.balance, account.currency)} ({account.currency})
                           {account.archived ? ' (Archivada)' : ''}
                         </option>
                       ))}

@@ -9,6 +9,7 @@ import com.monei.categories.CategoryService;
 import com.monei.categories.CategoryType;
 import com.monei.categories.dto.CategoryResponse;
 import com.monei.common.error.ApiException;
+import com.monei.common.validation.MoneyValidator;
 import com.monei.tags.TagService;
 import com.monei.tags.dto.TagResponse;
 import com.monei.transactions.dto.CreateTransactionRequest;
@@ -38,7 +39,6 @@ public class TransactionService {
 
     private static final ZoneId APP_ZONE = ZoneId.of("America/Bogota");
     private static final LocalDate MIN_OCCURRED_ON = LocalDate.of(2000, 1, 1);
-    private static final BigDecimal MAX_AMOUNT = new BigDecimal("99999999999999999.99");
     private static final int MAX_NOTE_LENGTH = 255;
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -396,16 +396,17 @@ public class TransactionService {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "El monto debe ser mayor a 0.");
         }
-        BigDecimal stripped = amount.stripTrailingZeros();
-        if (stripped.scale() > 2) {
+        if (amount.scale() > 2) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "El monto admite máximo 2 decimales.");
         }
-        if (amount.compareTo(MAX_AMOUNT) > 0) {
+        if (amount.compareTo(MoneyValidator.MAX_EXCLUSIVE) >= 0) {
             throw new ApiException(
-                    HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "El monto excede el máximo permitido.");
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "El monto debe ser menor a 1.000.000.000.000.");
         }
-        return stripped.setScale(2, RoundingMode.UNNECESSARY);
+        return amount.setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private Account requireAccountForMutation(Long userId, Long accountId, Long allowedArchivedAccountId) {

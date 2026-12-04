@@ -1,4 +1,5 @@
 import { apiFetch } from '../../shared/api/httpClient';
+import { formatMoney } from '../../shared/money/formatMoney';
 
 export type AccountType = 'CASH' | 'BANK' | 'DIGITAL_WALLET' | 'CARD';
 
@@ -115,11 +116,5 @@ export async function unarchiveAccount(id: number): Promise<AccountWithBalance> 
 }
 
 export function formatCurrency(amount: number | string, currency: CurrencyCode = 'COP'): string {
-  const numericValue = typeof amount === 'number' ? amount : Number(amount);
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number.isFinite(numericValue) ? numericValue : 0);
+  return formatMoney(amount, currency);
 }

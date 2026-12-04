@@ -242,6 +242,20 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
     expect(screen.getByText('Elige una categoría.')).toBeInTheDocument();
 
     await user.clear(amountInput);
+    await user.type(amountInput, '1e5');
+    await user.click(screen.getByRole('button', { name: 'Guardar gasto' }));
+    expect(
+      await screen.findByText(
+        'Ingresa un monto válido sin letras, negativos ni notación científica.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.clear(amountInput);
+    await user.type(amountInput, '10,123');
+    await user.click(screen.getByRole('button', { name: 'Guardar gasto' }));
+    expect(await screen.findByText('El monto admite máximo 2 decimales.')).toBeInTheDocument();
+
+    await user.clear(amountInput);
     await user.type(amountInput, '15500,50');
     await user.selectOptions(screen.getByLabelText('Categoría de gasto'), '1');
     await user.selectOptions(screen.getByLabelText('Subcategoría (opcional)'), '101');
@@ -743,7 +757,7 @@ describe('Registro rápido de gasto (HU-5.1)', () => {
     expect(await screen.findByRole('heading', { name: 'Editar movimiento' })).toBeInTheDocument();
 
     const amountInput = (await screen.findByLabelText('Monto del gasto')) as HTMLInputElement;
-    expect(amountInput.value).toBe('15000');
+    expect(amountInput.value).toBe('15.000');
     expect((screen.getByLabelText('Nota (opcional)') as HTMLInputElement).value).toBe(
       'Almuerzo original',
     );

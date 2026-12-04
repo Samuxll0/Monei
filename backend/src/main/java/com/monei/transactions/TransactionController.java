@@ -4,6 +4,7 @@ import com.monei.auth.CurrentUserProvider;
 import com.monei.transactions.dto.CreateTransactionRequest;
 import com.monei.transactions.dto.PagedTransactionsResponse;
 import com.monei.transactions.dto.TransactionResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,7 +35,7 @@ public class TransactionController {
 
     @PostMapping
     public ResponseEntity<TransactionResponse> createTransaction(
-            @RequestBody(required = false) CreateTransactionRequest request) {
+            @Valid @RequestBody(required = false) CreateTransactionRequest request) {
         Long userId = currentUserProvider.requireUserId();
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(transactionService.createTransaction(userId, request));
@@ -57,7 +58,7 @@ public class TransactionController {
     @PutMapping("/{id}")
     public ResponseEntity<TransactionResponse> updateTransaction(
             @PathVariable Long id,
-            @RequestBody(required = false) CreateTransactionRequest request) {
+            @Valid @RequestBody(required = false) CreateTransactionRequest request) {
         Long userId = currentUserProvider.requireUserId();
         return ResponseEntity.ok(transactionService.updateTransaction(userId, id, request));
     }

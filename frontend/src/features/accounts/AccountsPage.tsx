@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
+import { MoneyText } from '../../shared/money/MoneyText';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { AccountForm, AccountTypeIcon } from './AccountForm';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
@@ -10,7 +11,6 @@ import {
   ACCOUNTS_QUERY_KEY,
   createAccount,
   deleteAccount,
-  formatCurrency,
   getAccountTypeLabel,
   listAccounts,
   unarchiveAccount,
@@ -260,13 +260,13 @@ export function AccountsPage() {
                   </span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-baseline gap-2">
-                  <p
-                    className={`text-3xl font-bold tracking-tight ${
-                      isTotalNegative ? 'text-red-700' : 'text-slate-900'
-                    }`}
-                  >
-                    {formatCurrency(summary.totalBalance, summary.currency)}
-                  </p>
+                  <MoneyText
+                    as="p"
+                    amount={summary.totalBalance}
+                    currency={summary.currency}
+                    type="BALANCE"
+                    className="text-3xl font-bold tracking-tight"
+                  />
                   {isTotalNegative ? (
                     <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800">
                       Saldo negativo
@@ -387,13 +387,13 @@ export function AccountsPage() {
                             </div>
                           </div>
                           <div className="shrink-0 text-right">
-                            <p
-                              className={`text-base font-semibold ${
-                                isNegative ? 'text-red-700' : 'text-slate-900'
-                              }`}
-                            >
-                              {formatCurrency(account.balance, account.currency)}
-                            </p>
+                            <MoneyText
+                              as="p"
+                              amount={account.balance}
+                              currency={account.currency}
+                              type="BALANCE"
+                              className="text-base font-semibold"
+                            />
                             {isNegative ? (
                               <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
                                 Saldo negativo
@@ -485,7 +485,11 @@ export function AccountsPage() {
                             </p>
                             <p className="text-xs text-slate-500">
                               {getAccountTypeLabel(account.type)} ·{' '}
-                              {formatCurrency(account.balance, account.currency)}
+                              <MoneyText
+                                amount={account.balance}
+                                currency={account.currency}
+                                type="NEUTRAL"
+                              />
                             </p>
                           </div>
                           <button

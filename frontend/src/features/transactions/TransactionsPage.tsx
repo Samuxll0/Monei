@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
+import { MoneyText } from '../../shared/money/MoneyText';
 import {
   ACCOUNTS_ARCHIVED_QUERY_KEY,
   ACCOUNTS_QUERY_KEY,
-  formatCurrency,
 } from '../accounts/accountsApi';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { CATEGORIES_QUERY_KEY } from '../categories/categoriesApi';
@@ -252,18 +252,13 @@ export function TransactionsPage() {
                     </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <p
-                        className={`text-right text-base font-bold ${
-                          tx.type === 'TRANSFER'
-                            ? 'text-slate-700'
-                            : tx.type === 'INCOME'
-                              ? 'text-emerald-700'
-                              : 'text-red-700'
-                        }`}
-                      >
-                        {tx.type === 'TRANSFER' ? '' : tx.type === 'INCOME' ? '+' : '-'}
-                        {formatCurrency(tx.amount, tx.currency)}
-                      </p>
+                      <MoneyText
+                        as="p"
+                        amount={tx.amount}
+                        currency={tx.currency}
+                        type={tx.type}
+                        className="text-right text-base font-bold"
+                      />
                       <div className="flex items-center gap-1">
                         <Link
                           to={`/movimientos/${tx.id}/editar`}
