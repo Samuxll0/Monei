@@ -1,6 +1,10 @@
 import { apiFetch } from '../../shared/api/httpClient';
 import { type CurrencyCode } from '../accounts/accountsApi';
 import { type TagItem } from '../tags/tagsApi';
+import {
+  buildTransactionsQueryParams,
+  type TransactionFilters,
+} from './transactionFilters';
 
 export type TransactionType = 'EXPENSE' | 'INCOME' | 'TRANSFER';
 export type TransactionSource = 'APP' | 'WHATSAPP' | 'RECURRING' | 'IMPORT';
@@ -38,12 +42,19 @@ export interface TransactionItem {
   createdAt: string | null;
 }
 
+export interface TransactionTotals {
+  income: number;
+  expense: number;
+  net: number;
+}
+
 export interface PagedTransactionsResponse {
   content: TransactionItem[];
   page: number;
   size: number;
   totalElements: number;
   hasNext: boolean;
+  totals?: TransactionTotals;
 }
 
 export const TRANSACTIONS_QUERY_KEY = ['transactions'] as const;
@@ -99,6 +110,8 @@ export async function deleteTransaction(id: number): Promise<void> {
 export async function listTransactions(
   page = 0,
   size = 20,
+  filters?: TransactionFilters,
 ): Promise<PagedTransactionsResponse> {
-  return apiFetch<PagedTransactionsResponse>(`/api/v1/transactions?page=${page}&size=${size}`);
+  const query = buildTransactionsQueryParams(page, size, filters);
+  return apiFetch<PagedTransactionsResponse>(`/api/v1/transactions?${query}`);
 }

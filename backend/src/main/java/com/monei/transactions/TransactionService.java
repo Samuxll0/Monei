@@ -14,6 +14,7 @@ import com.monei.tags.dto.TagResponse;
 import com.monei.transactions.dto.CreateTransactionRequest;
 import com.monei.transactions.dto.PagedTransactionsResponse;
 import com.monei.transactions.dto.TransactionResponse;
+import com.monei.transactions.dto.TransactionTotalsResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -21,12 +22,14 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -306,6 +309,19 @@ public class TransactionService {
      */
     @Transactional(readOnly = true)
     public PagedTransactionsResponse listTransactions(Long userId, int page, int size) {
+        return listTransactions(userId, page, size, TransactionFilter.EMPTY);
+    }
+
+    /**
+     * Lista movimientos paginados y filtrados del usuario autenticado junto con los totales
+     * agregados de todo el conjunto filtrado (excluyendo transferencias).
+     */
+    @Transactional(readOnly = true)
+    public PagedTransactionsResponse listTransactions(
+            Long userId,
+            int page,
+            int size,
+            TransactionFilter filter) {
         if (page < 0 || size < 1) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -313,16 +329,45 @@ public class TransactionService {
                     "Parámetros de paginación inválidos. 'page' debe ser >= 0 y 'size' mayor o igual a 1.");
         }
 
+        TransactionFilter safeFilter = filter == null ? TransactionFilter.EMPTY : filter;
+        validateFilter(safeFilter);
+
+        List<Long> cleanCategoryIds = sanitizeIds(safeFilter.categoryIds());
+        List<Long> cleanAccountIds = sanitizeIds(safeFilter.accountIds());
+        boolean categoryFilterRequested = !cleanCategoryIds.isEmpty();
+
+        List<Long> expandedCategoryIds = categoryFilterRequested
+                ? categoryRepository.findIdsWithChildrenByUserId(userId, cleanCategoryIds)
+                : List.of();
+
+        TransactionFilter normalizedFilter = new TransactionFilter(
+                safeFilter.from(),
+                safeFilter.to(),
+                cleanCategoryIds,
+                cleanAccountIds,
+                safeFilter.type(),
+                safeFilter.minAmount(),
+                safeFilter.maxAmount());
+
+        Specification<Transaction> spec = TransactionSpecifications.build(
+                userId, normalizedFilter, expandedCategoryIds, categoryFilterRequested);
+
         int effectiveSize = Math.min(size, MAX_PAGE_SIZE);
         Pageable pageable = PageRequest.of(page, effectiveSize, LIST_SORT);
-        Page<Transaction> result = transactionRepository.findAllByUserId(userId, pageable);
+        Page<Transaction> result = transactionRepository.findAll(spec, pageable);
+
+        TransactionTotalsResponse totals = result.getTotalElements() == 0
+                ? TransactionTotalsResponse.ZERO
+                : transactionRepository.calculateTotals(spec);
+
         if (result.isEmpty()) {
             return new PagedTransactionsResponse(
                     List.of(),
                     result.getNumber(),
                     result.getSize(),
                     result.getTotalElements(),
-                    result.hasNext());
+                    result.hasNext(),
+                    totals);
         }
 
         List<Long> txIds = result.getContent().stream().map(Transaction::getId).toList();
@@ -333,7 +378,67 @@ public class TransactionService {
                 .toList();
 
         return new PagedTransactionsResponse(
-                content, result.getNumber(), result.getSize(), result.getTotalElements(), result.hasNext());
+                content,
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.hasNext(),
+                totals);
+    }
+
+    private void validateFilter(TransactionFilter filter) {
+        if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "La fecha inicial no puede ser mayor que la fecha final.",
+                    List.of("from: La fecha inicial no puede ser mayor que la fecha final."));
+        }
+        validateOptionalFilterAmount(filter.minAmount(), "minAmount");
+        validateOptionalFilterAmount(filter.maxAmount(), "maxAmount");
+        if (filter.minAmount() != null
+                && filter.maxAmount() != null
+                && filter.minAmount().compareTo(filter.maxAmount()) > 0) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "El monto mínimo no puede ser mayor que el monto máximo.",
+                    List.of("minAmount: El monto mínimo no puede ser mayor que el monto máximo."));
+        }
+    }
+
+    private void validateOptionalFilterAmount(BigDecimal amount, String fieldName) {
+        if (amount == null) {
+            return;
+        }
+        if (amount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "El monto del filtro no puede ser negativo.",
+                    List.of(fieldName + ": El monto no puede ser negativo."));
+        }
+        if (amount.scale() > 2) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "El monto del filtro admite máximo 2 decimales.",
+                    List.of(fieldName + ": El monto admite máximo 2 decimales."));
+        }
+        if (amount.compareTo(MoneyValidator.MAX_EXCLUSIVE) >= 0) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "El monto del filtro debe ser menor a 1.000.000.000.000.",
+                    List.of(fieldName + ": El monto debe ser menor a 1.000.000.000.000."));
+        }
+    }
+
+    private List<Long> sanitizeIds(List<Long> rawIds) {
+        if (rawIds == null || rawIds.isEmpty()) {
+            return List.of();
+        }
+        return rawIds.stream().filter(Objects::nonNull).distinct().toList();
     }
 
     private TransactionResponse toListItemResponse(Transaction tx, List<TagResponse> tags) {

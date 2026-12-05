@@ -1,5 +1,6 @@
 package com.monei.categories;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -44,4 +45,14 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     List<Category> findAllByUserIdAndParentIdOrdered(
             @Param("userId") Long userId,
             @Param("parentId") Long parentId);
+
+    @Query("""
+            SELECT c.id
+            FROM Category c
+            WHERE c.userId = :userId
+              AND (c.id IN :categoryIds OR c.parentId IN :categoryIds)
+            """)
+    List<Long> findIdsWithChildrenByUserId(
+            @Param("userId") Long userId,
+            @Param("categoryIds") Collection<Long> categoryIds);
 }
