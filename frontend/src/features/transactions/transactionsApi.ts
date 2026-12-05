@@ -40,6 +40,10 @@ export interface TransactionItem {
   source: TransactionSource;
   tags: TagItem[];
   createdAt: string | null;
+  accountArchived?: boolean | null;
+  toAccountArchived?: boolean | null;
+  categoryParentId?: number | null;
+  categoryParentName?: string | null;
 }
 
 export interface TransactionTotals {

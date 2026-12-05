@@ -13,6 +13,7 @@ import { CategoriesPage } from './features/categories/CategoriesPage';
 import { HealthStatusPage } from './features/health/HealthStatusPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { NewTransactionPage } from './features/transactions/NewTransactionPage';
+import { TransactionDetailPage } from './features/transactions/TransactionDetailPage';
 import { TransactionsPage } from './features/transactions/TransactionsPage';
 
 const queryClient = new QueryClient();
@@ -29,6 +30,7 @@ export function App() {
               <Route path="/categorias" element={<CategoriesPage />} />
               <Route path="/movimientos" element={<TransactionsPage />} />
               <Route path="/movimientos/nuevo" element={<NewTransactionPage />} />
+              <Route path="/movimientos/:id" element={<TransactionDetailPage />} />
               <Route path="/movimientos/:id/editar" element={<NewTransactionPage />} />
               <Route path="/perfil" element={<ProfilePage />} />
             </Route>

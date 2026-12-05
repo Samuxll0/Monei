@@ -102,13 +102,18 @@ public class TransactionService {
                 .collect(Collectors.toMap(Account::getId, Function.identity()));
         Map<Long, BigDecimal> balancesByAccountId =
                 accountBalanceService.calculateBalancesByAccountId(userId, userAccounts);
-        Map<Long, CategoryResponse> categoriesById = tx.getCategoryId() == null
-                ? Map.of()
-                : categoryRepository.findByIdAndUserId(tx.getCategoryId(), userId)
-                        .map(category -> Map.of(category.getId(), CategoryResponse.from(category)))
-                        .orElseGet(Map::of);
+        Category category = tx.getCategoryId() == null
+                ? null
+                : categoryRepository.findByIdAndUserId(tx.getCategoryId(), userId).orElse(null);
+        Category parentCategory = category == null || category.getParentId() == null
+                ? null
+                : categoryRepository.findByIdAndUserId(category.getParentId(), userId).orElse(null);
 
-        return toResponse(tx, userId, accountsById, balancesByAccountId, categoriesById);
+        Map<Long, CategoryResponse> categoriesById = category == null
+                ? Map.of()
+                : Map.of(category.getId(), CategoryResponse.from(category));
+
+        return toResponse(tx, userId, accountsById, balancesByAccountId, categoriesById, parentCategory);
     }
 
     /**
@@ -490,7 +495,8 @@ public class TransactionService {
             Long userId,
             Map<Long, Account> accountsById,
             Map<Long, BigDecimal> balancesByAccountId,
-            Map<Long, CategoryResponse> categoriesById) {
+            Map<Long, CategoryResponse> categoriesById,
+            Category parentCategory) {
         Account account = accountsById.get(tx.getAccountId());
         Account toAccount = tx.getToAccountId() == null ? null : accountsById.get(tx.getToAccountId());
         CategoryResponse category = tx.getCategoryId() == null ? null : categoriesById.get(tx.getCategoryId());
@@ -521,7 +527,11 @@ public class TransactionService {
                 tx.getNote(),
                 tx.getSource(),
                 tags,
-                tx.getCreatedAt());
+                tx.getCreatedAt(),
+                account == null ? null : account.isArchived(),
+                toAccount == null ? null : toAccount.isArchived(),
+                parentCategory == null ? null : parentCategory.getId(),
+                parentCategory == null ? null : parentCategory.getName());
     }
 
     private void validateSupportedType(TransactionType type) {

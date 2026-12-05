@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { formatMoney } from '../../shared/money/formatMoney';
 import { MoneyInput } from '../../shared/money/MoneyInput';
@@ -38,6 +38,18 @@ function getErrorMessage(error: unknown): string {
   return 'No pudimos conectarnos con el servidor. Revisa tu conexión e intenta de nuevo.';
 }
 
+function resolveReturnTo(state: unknown): string {
+  const candidate = (state as { returnTo?: unknown } | null)?.returnTo;
+  if (
+    typeof candidate === 'string' &&
+    candidate.startsWith('/movimientos') &&
+    !candidate.startsWith('//')
+  ) {
+    return candidate;
+  }
+  return '/movimientos';
+}
+
 export function NewTransactionPage() {
   const { id: transactionIdParam } = useParams<{ id: string }>();
   const isEditMode = transactionIdParam !== undefined;
@@ -47,6 +59,8 @@ export function NewTransactionPage() {
       : null;
   const hasInvalidIdParam = isEditMode && (parsedTransactionId === null || parsedTransactionId <= 0);
 
+  const location = useLocation();
+  const returnTo = resolveReturnTo(location.state);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -208,9 +222,9 @@ export function NewTransactionPage() {
           : saved.type === 'INCOME'
             ? 'Ingreso guardado correctamente.'
             : 'Gasto guardado correctamente.';
-      navigate('/movimientos', {
+      navigate(returnTo, {
         replace: true,
-        state: { toastMessage },
+        state: { toastMessage, restoreScroll: true },
       });
     },
     onError: (error) => {
@@ -229,9 +243,9 @@ export function NewTransactionPage() {
         queryClient.invalidateQueries({ queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
       ]);
-      navigate('/movimientos', {
+      navigate(returnTo, {
         replace: true,
-        state: { toastMessage: 'Movimiento eliminado correctamente.' },
+        state: { toastMessage: 'Movimiento eliminado correctamente.', restoreScroll: true },
       });
     },
     onError: (error) => {
@@ -286,7 +300,8 @@ export function NewTransactionPage() {
         <header className="mb-6 flex items-start justify-between gap-3">
           <div className="space-y-1">
             <Link
-              to="/movimientos"
+              to={returnTo}
+              state={{ restoreScroll: true }}
               className="inline-flex min-h-11 items-center text-xs font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
             >
               ← Movimientos

@@ -43,9 +43,11 @@ import {
 } from './transactionsApi';
 
 const PAGE_SIZE = 20;
+const savedScrollByListUrl = new Map<string, number>();
 
 interface LocationState {
   toastMessage?: string;
+  restoreScroll?: boolean;
 }
 
 interface FilterChip {
@@ -110,6 +112,7 @@ export function TransactionsPage() {
 
   const locationState = (location.state as LocationState | null) ?? null;
   const toastMessage = localToast ?? (!dismissedToast ? locationState?.toastMessage : undefined);
+  const currentListUrl = `${location.pathname}${location.search}`;
 
   const filters = useMemo(
     () => parseFiltersFromSearchParams(searchParams),
@@ -220,6 +223,21 @@ export function TransactionsPage() {
       observer.disconnect();
     };
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, hasUrlValidationError, fetchNextPage]);
+
+  useEffect(() => {
+    if (!locationState?.restoreScroll || transactionsQuery.isLoading) {
+      return;
+    }
+    const targetY = savedScrollByListUrl.get(currentListUrl);
+    if (targetY !== undefined) {
+      savedScrollByListUrl.delete(currentListUrl);
+      try {
+        window.scrollTo?.(0, targetY);
+      } catch {
+        // Sin soporte de scroll en entorno de pruebas
+      }
+    }
+  }, [currentListUrl, locationState?.restoreScroll, transactionsQuery.isLoading]);
 
   const deleteMutation = useMutation({
     mutationFn: deleteTransaction,
@@ -719,9 +737,14 @@ export function TransactionsPage() {
 
                                   <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                      <p className="truncate text-base font-semibold text-monei-text">
+                                      <Link
+                                        to={`/movimientos/${tx.id}`}
+                                        state={{ returnTo: currentListUrl }}
+                                        onClick={() => savedScrollByListUrl.set(currentListUrl, window.scrollY)}
+                                        className="inline-flex min-h-11 max-w-full items-center truncate text-base font-semibold text-monei-text transition hover:text-monei-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+                                      >
                                         {title}
-                                      </p>
+                                      </Link>
                                       <span
                                         className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${typeBadge.className}`}
                                       >
@@ -767,6 +790,7 @@ export function TransactionsPage() {
                                   <div className="flex items-center gap-0.5">
                                     <Link
                                       to={`/movimientos/${tx.id}/editar`}
+                                      state={{ returnTo: currentListUrl }}
                                       aria-label={`Editar movimiento ${title}`}
                                       className="inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-semibold text-monei-lime transition hover:bg-monei-lime/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
                                     >
