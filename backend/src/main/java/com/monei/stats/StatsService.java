@@ -5,6 +5,7 @@ import com.monei.common.period.DatePeriod;
 import com.monei.common.period.PeriodResolver;
 import com.monei.stats.dto.ExpenseByCategoryItemResponse;
 import com.monei.stats.dto.MonthlySummaryResponse;
+import com.monei.stats.dto.MonthlyTrendItemResponse;
 import com.monei.transactions.TransactionType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,6 +24,7 @@ public class StatsService {
 
     private static final int MAX_CATEGORIES_WITHOUT_GROUPING = 6;
     private static final int TOP_CATEGORIES_WHEN_GROUPED = 5;
+    private static final int MONTHLY_TREND_MONTHS = 6;
     private static final String OTHER_CATEGORY_NAME = "Resto";
     private static final String OTHER_CATEGORY_COLOR = "#64748B";
     private static final BigDecimal HUNDRED = new BigDecimal("100");
@@ -54,6 +56,32 @@ public class StatsService {
         List<CategoryExpenseRow> rows = statsRepository.sumExpensesByParentCategoryForPeriod(
                 userId, period.start(), period.end(), mainCurrency);
         return buildExpensesByCategory(rows);
+    }
+
+    @Transactional(readOnly = true)
+    public List<MonthlyTrendItemResponse> getMonthlyTrend(Long userId, YearMonth requestedMonth) {
+        List<DatePeriod> periods = periodResolver.resolveLastMonths(userId, requestedMonth, MONTHLY_TREND_MONTHS);
+        Currency mainCurrency = Currency.COP;
+        Map<YearMonth, Map<TransactionType, BigDecimal>> totalsByPeriod =
+                statsRepository.sumByPeriodAndType(userId, periods, mainCurrency);
+        return buildMonthlyTrend(periods, totalsByPeriod);
+    }
+
+    List<MonthlyTrendItemResponse> buildMonthlyTrend(
+            List<DatePeriod> periods, Map<YearMonth, Map<TransactionType, BigDecimal>> totalsByPeriod) {
+        if (periods == null || periods.isEmpty()) {
+            return List.of();
+        }
+        Map<YearMonth, Map<TransactionType, BigDecimal>> safeTotals =
+                totalsByPeriod == null ? Map.of() : totalsByPeriod;
+        List<MonthlyTrendItemResponse> items = new ArrayList<>(periods.size());
+        for (DatePeriod period : periods) {
+            Map<TransactionType, BigDecimal> monthTotals = safeTotals.getOrDefault(period.month(), Map.of());
+            BigDecimal income = monthTotals.getOrDefault(TransactionType.INCOME, BigDecimal.ZERO);
+            BigDecimal expense = monthTotals.getOrDefault(TransactionType.EXPENSE, BigDecimal.ZERO);
+            items.add(MonthlyTrendItemResponse.of(period.month(), income, expense));
+        }
+        return List.copyOf(items);
     }
 
     List<ExpenseByCategoryItemResponse> buildExpensesByCategory(List<CategoryExpenseRow> rows) {

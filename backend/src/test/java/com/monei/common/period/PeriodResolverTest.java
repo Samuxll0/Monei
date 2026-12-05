@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
@@ -67,5 +68,38 @@ class PeriodResolverTest {
                         assertThat(apiEx.getCode()).isEqualTo("VALIDATION_ERROR");
                     });
         }
+    }
+
+    @Test
+    void resolvesLastMonthsChronologicallyIncludingYearBoundaryAndDefaultEndMonth() {
+        PeriodResolver resolver = new PeriodResolver(
+                Clock.fixed(Instant.parse("2026-12-05T20:00:00Z"), ZoneOffset.UTC));
+
+        List<DatePeriod> defaultWindow = resolver.resolveLastMonths(1L, null, 6);
+        assertThat(defaultWindow)
+                .extracting(DatePeriod::month)
+                .containsExactly(
+                        YearMonth.of(2026, 7),
+                        YearMonth.of(2026, 8),
+                        YearMonth.of(2026, 9),
+                        YearMonth.of(2026, 10),
+                        YearMonth.of(2026, 11),
+                        YearMonth.of(2026, 12));
+
+        List<DatePeriod> crossYearWindow = resolver.resolveLastMonths(1L, YearMonth.of(2026, 2), 6);
+        assertThat(crossYearWindow)
+                .extracting(DatePeriod::month)
+                .containsExactly(
+                        YearMonth.of(2025, 9),
+                        YearMonth.of(2025, 10),
+                        YearMonth.of(2025, 11),
+                        YearMonth.of(2025, 12),
+                        YearMonth.of(2026, 1),
+                        YearMonth.of(2026, 2));
+        assertThat(crossYearWindow.get(0).start()).isEqualTo(LocalDate.of(2025, 9, 1));
+        assertThat(crossYearWindow.get(5).end()).isEqualTo(LocalDate.of(2026, 2, 28));
+
+        assertThatThrownBy(() -> resolver.resolveLastMonths(1L, YearMonth.of(2026, 12), 0))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

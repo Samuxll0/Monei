@@ -21,6 +21,27 @@ export interface ExpenseByCategoryItem {
   percentage: number;
 }
 
+export interface MonthlyTrendItem {
+  month: string;
+  income: number;
+  expense: number;
+}
+
+const SHORT_MONTH_LABELS_ES = [
+  'Ene',
+  'Feb',
+  'Mar',
+  'Abr',
+  'May',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dic',
+] as const;
+
 function parseYearMonth(yearMonth: string): { year: number; month: number } {
   const match = /^(\d{4})-(\d{2})$/.exec(yearMonth.trim());
   if (!match) {
@@ -98,6 +119,28 @@ export async function getExpensesByCategory(month?: string): Promise<ExpenseByCa
     ? `/api/v1/stats/expenses-by-category?month=${encodeURIComponent(month)}`
     : '/api/v1/stats/expenses-by-category';
   return apiFetch<ExpenseByCategoryItem[]>(path);
+}
+
+export async function getMonthlyTrend(month?: string): Promise<MonthlyTrendItem[]> {
+  const path = month
+    ? `/api/v1/stats/monthly-trend?month=${encodeURIComponent(month)}`
+    : '/api/v1/stats/monthly-trend';
+  return apiFetch<MonthlyTrendItem[]>(path);
+}
+
+export function formatShortMonthLabel(yearMonth: string): string {
+  const { month } = parseYearMonth(yearMonth);
+  return SHORT_MONTH_LABELS_ES[month - 1] ?? yearMonth;
+}
+
+export function formatCompactAxisValue(value: number, locale = 'es-CO'): string {
+  if (!Number.isFinite(value) || value === 0) {
+    return '0';
+  }
+  return new Intl.NumberFormat(locale, {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value);
 }
 
 export function formatPercentage(percentage: number, locale = 'es-CO'): string {

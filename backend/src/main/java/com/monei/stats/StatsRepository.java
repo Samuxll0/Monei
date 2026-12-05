@@ -1,10 +1,14 @@
 package com.monei.stats;
 
 import com.monei.common.Currency;
+import com.monei.common.period.DatePeriod;
 import com.monei.transactions.TransactionType;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -80,5 +84,68 @@ public class StatsRepository {
                 currency.name(),
                 periodStart,
                 periodEnd);
+    }
+
+    public Map<YearMonth, Map<TransactionType, BigDecimal>> sumByPeriodAndType(
+            Long userId, List<DatePeriod> periods, Currency currency) {
+        if (periods == null || periods.isEmpty()) {
+            return Map.of();
+        }
+
+        LocalDate minStart = periods.stream()
+                .map(DatePeriod::start)
+                .min(LocalDate::compareTo)
+                .orElseThrow();
+        LocalDate maxEnd = periods.stream()
+                .map(DatePeriod::end)
+                .max(LocalDate::compareTo)
+                .orElseThrow();
+
+        StringBuilder caseSql = new StringBuilder();
+        List<Object> params = new ArrayList<>(periods.size() * 3 + 4);
+        for (DatePeriod period : periods) {
+            caseSql.append("WHEN occurred_on >= ? AND occurred_on <= ? THEN ? ");
+            params.add(period.start());
+            params.add(period.end());
+            params.add(period.month().toString());
+        }
+        params.add(userId);
+        params.add(minStart);
+        params.add(maxEnd);
+        params.add(currency.name());
+
+        String sql = """
+                SELECT period_month, type, COALESCE(SUM(amount), 0) AS total
+                FROM (
+                    SELECT
+                        CASE
+                            %s
+                        END AS period_month,
+                        type,
+                        amount
+                    FROM transactions
+                    WHERE user_id = ?
+                      AND occurred_on >= ?
+                      AND occurred_on <= ?
+                      AND type IN ('INCOME', 'EXPENSE')
+                      AND currency = ?
+                ) grouped
+                WHERE period_month IS NOT NULL
+                GROUP BY period_month, type
+                """.formatted(caseSql.toString());
+
+        Map<YearMonth, Map<TransactionType, BigDecimal>> totalsByPeriod = new HashMap<>();
+        jdbcTemplate.query(
+                sql,
+                rs -> {
+                    YearMonth periodMonth = YearMonth.parse(rs.getString("period_month"));
+                    TransactionType type = TransactionType.valueOf(rs.getString("type"));
+                    BigDecimal total = rs.getBigDecimal("total");
+                    totalsByPeriod
+                            .computeIfAbsent(periodMonth, ignored -> new EnumMap<>(TransactionType.class))
+                            .put(type, total);
+                },
+                params.toArray());
+        return totalsByPeriod;
     }
 }

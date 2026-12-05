@@ -6,6 +6,7 @@ import { MoneyText } from '../../shared/money/MoneyText';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { ExpensesByCategorySection } from './ExpensesByCategorySection';
 import { MonthSelector } from './MonthSelector';
+import { MonthlyTrendSection } from './MonthlyTrendSection';
 import {
   compareYearMonths,
   formatPeriodRange,
@@ -277,6 +278,8 @@ export function HomeSummaryPage() {
           periodEnd={periodEnd}
           currency={currency}
         />
+
+        <MonthlyTrendSection month={selectedMonth} currency={currency} />
       </div>
     </main>
   );

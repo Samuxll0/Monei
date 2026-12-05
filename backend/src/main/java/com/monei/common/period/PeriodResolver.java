@@ -4,6 +4,7 @@ import com.monei.common.error.ApiException;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -49,5 +50,18 @@ public class PeriodResolver {
         Objects.requireNonNull(userId, "userId es obligatorio");
         YearMonth effectiveMonth = requestedMonth != null ? requestedMonth : currentMonth();
         return new DatePeriod(effectiveMonth, effectiveMonth.atDay(1), effectiveMonth.atEndOfMonth());
+    }
+
+    public List<DatePeriod> resolveLastMonths(Long userId, YearMonth endMonth, int count) {
+        Objects.requireNonNull(userId, "userId es obligatorio");
+        if (count < 1) {
+            throw new IllegalArgumentException("count debe ser al menos 1.");
+        }
+        YearMonth effectiveEnd = endMonth != null ? endMonth : currentMonth();
+        List<DatePeriod> periods = new ArrayList<>(count);
+        for (int offset = count - 1; offset >= 0; offset--) {
+            periods.add(resolveMonth(userId, effectiveEnd.minusMonths(offset)));
+        }
+        return List.copyOf(periods);
     }
 }
