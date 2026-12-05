@@ -156,14 +156,14 @@ export function AccountForm(props: AccountFormProps) {
   return (
     <section
       aria-label={isEdit ? 'Editar cuenta' : 'Crear nueva cuenta'}
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="monei-card-elevated p-5"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-monei-text">
             {isEdit ? 'Editar cuenta' : 'Nueva cuenta'}
           </h2>
-          <p className="text-sm text-slate-600">
+          <p className="text-sm text-monei-muted">
             {isEdit
               ? 'Actualiza el nombre o tipo sin modificar el saldo ni los movimientos.'
               : 'Registra dónde tienes tu dinero para empezar a controlarlo.'}
@@ -173,7 +173,7 @@ export function AccountForm(props: AccountFormProps) {
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="inline-flex min-h-11 items-center justify-center rounded-2xl px-3.5 text-sm font-semibold text-monei-muted transition hover:bg-white/5 hover:text-monei-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
           >
             Cancelar
           </button>
@@ -183,7 +183,7 @@ export function AccountForm(props: AccountFormProps) {
       {serverError ? (
         <div
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="mb-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
         >
           {serverError}
         </div>
@@ -196,26 +196,26 @@ export function AccountForm(props: AccountFormProps) {
         className="space-y-5"
       >
         <div className="space-y-1.5">
-          <label htmlFor="account-name" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="account-name" className="block text-sm font-medium text-monei-text">
             Nombre de la cuenta
           </label>
           <input
             id="account-name"
             type="text"
             placeholder="Ej. Efectivo, Bancolombia, Nequi"
-            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+            className="monei-input px-3.5 py-2.5 text-base"
             aria-invalid={errors.name ? 'true' : 'false'}
             {...register('name')}
           />
           {errors.name ? (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-monei-expense">
               {errors.name.message}
             </p>
           ) : null}
         </div>
 
         <fieldset className="space-y-2">
-          <legend className="block text-sm font-medium text-slate-800">Tipo de cuenta</legend>
+          <legend className="block text-sm font-medium text-monei-text">Tipo de cuenta</legend>
           <div className="grid grid-cols-2 gap-3">
             {ACCOUNT_TYPES.map((option) => {
               const isSelected = selectedType === option.value;
@@ -230,18 +230,22 @@ export function AccountForm(props: AccountFormProps) {
                       shouldDirty: true,
                     })
                   }
-                  className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border p-3 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                  className={`flex min-h-24 flex-col items-center justify-center gap-2 rounded-[20px] border p-3 text-center transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
                     isSelected
-                      ? 'border-teal-700 bg-teal-50 text-teal-900 shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      ? 'border-monei-lime bg-monei-lime/12 text-monei-text ring-1 ring-monei-lime/35'
+                      : 'border-monei-border bg-monei-surface text-monei-text hover:border-monei-border-strong hover:bg-monei-elevated'
                   }`}
                 >
                   <AccountTypeIcon
                     type={option.value}
-                    className={`h-8 w-8 ${isSelected ? 'text-teal-700' : 'text-slate-600'}`}
+                    className={`h-8 w-8 ${isSelected ? 'text-monei-lime' : 'text-monei-muted'}`}
                   />
                   <span className="text-sm font-semibold leading-tight">{option.label}</span>
-                  <span className="text-xs leading-tight text-slate-500">
+                  <span
+                    className={`text-xs leading-tight ${
+                      isSelected ? 'text-monei-text/80' : 'text-monei-muted'
+                    }`}
+                  >
                     {option.description}
                   </span>
                 </button>
@@ -249,7 +253,7 @@ export function AccountForm(props: AccountFormProps) {
             })}
           </div>
           {errors.type ? (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-monei-expense">
               {errors.type.message}
             </p>
           ) : null}
@@ -259,7 +263,7 @@ export function AccountForm(props: AccountFormProps) {
           <div className="space-y-1.5">
             <label
               htmlFor="account-initial-balance"
-              className="block text-sm font-medium text-slate-800"
+              className="block text-sm font-medium text-monei-text"
             >
               Saldo inicial (COP)
             </label>
@@ -268,15 +272,15 @@ export function AccountForm(props: AccountFormProps) {
               type="text"
               inputMode="decimal"
               placeholder="0.00"
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+              className="monei-input tabular-nums px-3.5 py-2.5 text-base"
               aria-invalid={errors.initialBalance ? 'true' : 'false'}
               {...register('initialBalance')}
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-monei-muted">
               Si lo dejas vacío, iniciará en $ 0,00. Solo las tarjetas admiten saldo negativo.
             </p>
             {errors.initialBalance ? (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="text-sm text-monei-expense">
                 {errors.initialBalance.message}
               </p>
             ) : null}
@@ -286,7 +290,7 @@ export function AccountForm(props: AccountFormProps) {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+          className="monei-btn-primary w-full px-4 py-3 text-base"
         >
           {isSubmitting ? 'Guardando…' : isEdit ? 'Guardar cambios' : 'Guardar cuenta'}
         </button>

@@ -33,7 +33,7 @@ export function CategorySelector({
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <label htmlFor="category-selector" className="block text-sm font-medium text-slate-800">
+        <label htmlFor="category-selector" className="block text-sm font-medium text-monei-text">
           {label}
         </label>
         <select
@@ -45,17 +45,23 @@ export function CategorySelector({
             const value = event.target.value;
             onChange(value === '' ? null : Number(value));
           }}
-          className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100"
+          className="monei-input px-4 py-2.5 text-base"
         >
-          <option value="">Selecciona una categoría</option>
+          <option value="" className="bg-monei-elevated text-monei-text">
+            Selecciona una categoría
+          </option>
           {categories.map((category) => (
-            <option key={category.id} value={category.id}>
+            <option
+              key={category.id}
+              value={category.id}
+              className="bg-monei-elevated text-monei-text"
+            >
               {category.name}
             </option>
           ))}
         </select>
         {error ? (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-monei-expense">
             {error}
           </p>
         ) : null}
@@ -65,7 +71,7 @@ export function CategorySelector({
         <div className="space-y-1.5">
           <label
             htmlFor="subcategory-selector"
-            className="block text-sm font-medium text-slate-800"
+            className="block text-sm font-medium text-monei-text"
           >
             Subcategoría (opcional)
           </label>
@@ -81,11 +87,17 @@ export function CategorySelector({
                 onChange(Number(value));
               }
             }}
-            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100"
+            className="monei-input px-4 py-2.5 text-base"
           >
-            <option value="">Sin subcategoría</option>
+            <option value="" className="bg-monei-elevated text-monei-text">
+              Sin subcategoría
+            </option>
             {subcategories.map((child) => (
-              <option key={child.id} value={child.id}>
+              <option
+                key={child.id}
+                value={child.id}
+                className="bg-monei-elevated text-monei-text"
+              >
                 {child.name}
               </option>
             ))}

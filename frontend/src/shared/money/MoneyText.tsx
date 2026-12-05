@@ -15,13 +15,15 @@ interface MoneyTextProps {
 function getToneClass(type: MoneyTextType, isNegative: boolean): string {
   switch (type) {
     case 'EXPENSE':
-      return 'text-red-700';
+      return 'text-red-700 monei-tone-expense';
     case 'INCOME':
-      return 'text-emerald-700';
+      return 'text-emerald-700 monei-tone-income';
     case 'TRANSFER':
-      return 'text-slate-700';
+      return 'text-slate-700 monei-tone-neutral';
     case 'BALANCE':
-      return isNegative ? 'text-red-700' : 'text-slate-900';
+      return isNegative
+        ? 'text-red-700 monei-tone-expense'
+        : 'text-slate-900 monei-tone-balance';
     case 'NEUTRAL':
       return '';
   }

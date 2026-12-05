@@ -204,18 +204,18 @@ export function CategoriesPage() {
   const isFormOpen = showCreateForm || subcategoryParent !== null || editingCategory !== null;
 
   return (
-    <main className="min-h-dvh bg-slate-50 text-slate-900">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-lg sm:py-10">
+    <main className="min-h-dvh bg-monei-bg text-monei-text">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-6 pb-28 sm:max-w-lg sm:pt-10">
         <header className="mb-6 flex items-start justify-between gap-3">
           <div className="space-y-1">
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
             >
               ← Volver al inicio
             </Link>
-            <h1 className="text-2xl font-bold text-slate-900">Categorías</h1>
-            <p className="text-sm text-slate-600">
+            <h1 className="text-2xl font-bold tracking-tight text-monei-text">Categorías</h1>
+            <p className="text-sm text-monei-muted">
               Organiza, edita y administra tus categorías y subcategorías de gastos e ingresos.
             </p>
           </div>
@@ -226,7 +226,11 @@ export function CategoriesPage() {
           <button
             type="button"
             onClick={openCreateRoot}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className={
+              showCreateForm
+                ? 'monei-btn-secondary px-4 py-2.5 text-sm'
+                : 'monei-btn-primary px-4 py-2.5 text-sm'
+            }
           >
             {showCreateForm ? 'Cerrar formulario' : '+ Nueva categoría'}
           </button>
@@ -236,7 +240,7 @@ export function CategoriesPage() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900"
+            className="mb-4 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm font-medium text-monei-income"
           >
             {feedbackBanner}
           </div>
@@ -275,7 +279,7 @@ export function CategoriesPage() {
         <div
           role="tablist"
           aria-label="Tipo de categoría"
-          className="mb-5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs"
+          className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl border border-monei-border bg-monei-elevated p-1.5"
         >
           {CATEGORY_TABS.map((tab) => {
             const isSelected = activeType === tab.type;
@@ -288,10 +292,10 @@ export function CategoriesPage() {
                 aria-selected={isSelected}
                 aria-controls="categories-tabpanel"
                 onClick={() => setActiveType(tab.type)}
-                className={`min-h-11 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                className={`min-h-11 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
                   isSelected
-                    ? 'bg-teal-700 text-white shadow-xs'
-                    : 'text-slate-700 hover:bg-slate-100'
+                    ? 'bg-monei-lime text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]'
+                    : 'text-monei-muted hover:bg-white/5 hover:text-monei-text'
                 }`}
               >
                 {tab.label}
@@ -306,46 +310,45 @@ export function CategoriesPage() {
           aria-labelledby={`tab-${activeType}`}
         >
           {categoriesQuery.isLoading ? (
-            <div
-              role="status"
-              aria-live="polite"
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <p className="text-base font-medium text-slate-800">
-                Cargando tus categorías…
-              </p>
-              <p className="mt-1 text-sm text-slate-500">
-                Consultando tus categorías disponibles.
-              </p>
+            <div role="status" aria-live="polite" className="monei-card space-y-3 p-5">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 animate-pulse rounded-full bg-monei-lime"
+                />
+                <p className="text-base font-semibold text-monei-text">
+                  Cargando tus categorías…
+                </p>
+              </div>
+              <p className="text-sm text-monei-muted">Consultando tus categorías disponibles.</p>
+              <div aria-hidden="true" className="space-y-2 pt-1">
+                <div className="h-3 w-3/4 animate-pulse rounded-full bg-monei-elevated" />
+                <div className="h-3 w-1/2 animate-pulse rounded-full bg-monei-elevated" />
+              </div>
             </div>
           ) : categoriesQuery.isError ? (
-            <div
-              role="alert"
-              className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
-            >
+            <div role="alert" className="monei-card space-y-4 border-monei-expense/35 p-5">
               <div className="space-y-1">
-                <p className="text-base font-semibold text-slate-900">
+                <p className="text-base font-semibold text-monei-text">
                   No pudimos cargar tus categorías
                 </p>
-                <p className="text-sm text-slate-600">
-                  Revisa tu conexión e intenta de nuevo.
-                </p>
+                <p className="text-sm text-monei-muted">Revisa tu conexión e intenta de nuevo.</p>
               </div>
               <button
                 type="button"
                 onClick={() => void categoriesQuery.refetch()}
                 disabled={categoriesQuery.isFetching}
-                className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                className="monei-btn-primary w-full px-4 py-3 text-base"
               >
                 {categoriesQuery.isFetching ? 'Reintentando…' : 'Reintentar'}
               </button>
             </div>
           ) : categories.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center shadow-xs">
-              <p className="text-base font-semibold text-slate-900">
+            <div className="rounded-[24px] border-2 border-dashed border-monei-border-strong bg-monei-surface/60 p-6 text-center">
+              <p className="text-base font-semibold text-monei-text">
                 No tienes categorías en esta pestaña
               </p>
-              <p className="mt-1 text-sm text-slate-600">
+              <p className="mt-1 text-sm text-monei-muted">
                 Tus categorías predeterminadas aparecerán aquí cuando estén disponibles.
               </p>
             </div>
@@ -356,30 +359,27 @@ export function CategoriesPage() {
                 const subCount = category.children.length;
 
                 return (
-                  <li
-                    key={category.id}
-                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
-                  >
+                  <li key={category.id} className="monei-card overflow-hidden">
                     <button
                       type="button"
                       aria-expanded={isExpanded}
                       aria-controls={`subcategories-${category.id}`}
                       onClick={() => toggleExpanded(category.id)}
-                      className="flex min-h-16 w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-teal-700"
+                      className="flex min-h-16 w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-white/3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-monei-lime"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span
                           data-testid={`category-color-${category.id}`}
                           style={{ backgroundColor: category.color }}
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ring-2 ring-white/10"
                         >
                           <CategoryIcon icon={category.icon} className="h-5 w-5" />
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-base font-semibold text-slate-900">
+                          <p className="truncate text-base font-semibold text-monei-text">
                             {category.name}
                           </p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-monei-muted">
                             {category.type === 'EXPENSE' ? 'Gasto' : 'Ingreso'}
                             {subCount > 0
                               ? ` · ${subCount} ${subCount === 1 ? 'subcategoría' : 'subcategorías'}`
@@ -389,7 +389,7 @@ export function CategoriesPage() {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {category.isDefault ? (
-                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                          <span className="inline-flex items-center rounded-full border border-monei-border-strong bg-monei-elevated px-2.5 py-0.5 text-xs font-semibold text-monei-muted">
                             Protegida
                           </span>
                         ) : null}
@@ -401,7 +401,7 @@ export function CategoriesPage() {
                           strokeWidth={2}
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          className={`h-5 w-5 text-slate-500 transition-transform ${
+                          className={`h-5 w-5 text-monei-muted transition-transform ${
                             isExpanded ? 'rotate-180' : ''
                           }`}
                         >
@@ -410,12 +410,12 @@ export function CategoriesPage() {
                       </div>
                     </button>
 
-                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-monei-border px-4 py-2">
                       <button
                         type="button"
                         aria-label={`Editar ${category.name}`}
                         onClick={() => openEditForm(category)}
-                        className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                        className="inline-flex min-h-11 items-center justify-center rounded-2xl px-3 text-sm font-semibold text-monei-lime transition hover:bg-monei-lime/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
                       >
                         Editar
                       </button>
@@ -424,7 +424,7 @@ export function CategoriesPage() {
                           type="button"
                           aria-label={`Eliminar ${category.name}`}
                           onClick={() => openDeleteDialog(category)}
-                          className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                          className="inline-flex min-h-11 items-center justify-center rounded-2xl px-3 text-sm font-semibold text-monei-expense transition hover:bg-monei-expense/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-expense"
                         >
                           Eliminar
                         </button>
@@ -434,10 +434,10 @@ export function CategoriesPage() {
                     {isExpanded ? (
                       <div
                         id={`subcategories-${category.id}`}
-                        className="border-t border-slate-100 bg-slate-50/70 px-4 py-3"
+                        className="border-t border-monei-border bg-monei-elevated/55 px-4 py-3"
                       >
                         {subCount === 0 ? (
-                          <p className="mb-3 text-sm text-slate-600">
+                          <p className="mb-3 text-sm text-monei-muted">
                             Aún no tiene subcategorías.
                           </p>
                         ) : (
@@ -445,17 +445,17 @@ export function CategoriesPage() {
                             {category.children.map((child) => (
                               <li
                                 key={child.id}
-                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+                                className="flex items-center justify-between gap-2 rounded-2xl border border-monei-border bg-monei-surface px-3.5 py-2.5"
                               >
                                 <div className="flex min-w-0 items-center gap-3">
                                   <span
                                     data-testid={`category-color-${child.id}`}
                                     style={{ backgroundColor: child.color }}
-                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
+                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ring-2 ring-white/10"
                                   >
                                     <CategoryIcon icon={child.icon} className="h-4 w-4" />
                                   </span>
-                                  <span className="truncate text-sm font-medium text-slate-900">
+                                  <span className="truncate text-sm font-medium text-monei-text">
                                     {child.name}
                                   </span>
                                 </div>
@@ -464,7 +464,7 @@ export function CategoriesPage() {
                                     type="button"
                                     aria-label={`Editar ${child.name}`}
                                     onClick={() => openEditForm(child)}
-                                    className="inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                                    className="inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-monei-lime transition hover:bg-monei-lime/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
                                   >
                                     Editar
                                   </button>
@@ -472,7 +472,7 @@ export function CategoriesPage() {
                                     type="button"
                                     aria-label={`Eliminar ${child.name}`}
                                     onClick={() => openDeleteDialog(child)}
-                                    className="inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                                    className="inline-flex min-h-11 items-center justify-center rounded-xl px-2.5 text-xs font-semibold text-monei-expense transition hover:bg-monei-expense/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-expense"
                                   >
                                     Eliminar
                                   </button>
@@ -490,7 +490,7 @@ export function CategoriesPage() {
                             setEditingCategory(null);
                             setSubcategoryParent(category);
                           }}
-                          className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-teal-700 bg-white px-4 py-2 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                          className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl border border-monei-lime/40 bg-monei-lime/10 px-4 py-2 text-sm font-semibold text-monei-lime transition hover:bg-monei-lime/18 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
                         >
                           + Agregar subcategoría
                         </button>

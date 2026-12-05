@@ -59,15 +59,15 @@ const TYPE_BADGE_MAP: Record<
 > = {
   EXPENSE: {
     label: 'Gasto',
-    className: 'border-red-200 bg-red-50 text-red-700',
+    className: 'border-monei-expense/30 bg-monei-expense/12 text-monei-expense',
   },
   INCOME: {
     label: 'Ingreso',
-    className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+    className: 'border-monei-income/30 bg-monei-income/12 text-monei-income',
   },
   TRANSFER: {
     label: 'Transferencia',
-    className: 'border-slate-200 bg-slate-100 text-slate-700',
+    className: 'border-white/12 bg-white/8 text-monei-muted',
   },
 };
 
@@ -331,18 +331,18 @@ export function TransactionsPage() {
       : null;
 
   return (
-    <main className="min-h-dvh bg-slate-50 pb-24 text-slate-900">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-lg sm:py-10 md:max-w-2xl">
+    <main className="min-h-dvh bg-monei-bg pb-28 text-monei-text">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-6 sm:max-w-lg sm:pt-10 md:max-w-2xl">
         <header className="mb-6 flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
             >
               ← Volver al inicio
             </Link>
-            <h1 className="text-2xl font-bold text-slate-900">Movimientos</h1>
-            <p className="text-sm text-slate-600">
+            <h1 className="text-2xl font-bold tracking-tight text-monei-text">Movimientos</h1>
+            <p className="text-sm text-monei-muted">
               Consulta tus movimientos ordenados del más reciente al más antiguo.
             </p>
           </div>
@@ -352,41 +352,41 @@ export function TransactionsPage() {
         {toastMessage ? (
           <div
             role="status"
-            className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+            className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm font-medium text-monei-income"
           >
             <span>{toastMessage}</span>
             <button
               type="button"
               onClick={handleCloseToast}
               aria-label="Cerrar notificación"
-              className="min-h-11 rounded-lg px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              className="min-h-11 rounded-xl px-3 text-xs font-semibold text-monei-income transition hover:bg-monei-income/15"
             >
               Cerrar
             </button>
           </div>
         ) : null}
 
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <Link
             to="/movimientos/nuevo"
-            className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:col-span-1"
+            className="monei-btn-primary col-span-2 px-4 py-2.5 text-center text-sm sm:col-span-1"
           >
             + Nuevo movimiento
           </Link>
           <button
             type="button"
             onClick={() => setIsFiltersOpen(true)}
-            className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-4 py-2.5 text-center text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+            className={
               filtersActive
-                ? 'border-teal-700 bg-teal-50 text-teal-800 hover:bg-teal-100'
-                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
-            }`}
+                ? 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-monei-lime/45 bg-monei-lime/15 px-4 py-2.5 text-center text-sm font-semibold text-monei-lime transition hover:bg-monei-lime/22 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime'
+                : 'monei-btn-secondary gap-1.5 px-4 py-2.5 text-center text-sm'
+            }
           >
             {activeFilterCount > 0 ? `Filtros (${activeFilterCount})` : 'Filtros'}
           </button>
           <Link
             to="/cuentas"
-            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="monei-btn-secondary px-4 py-2.5 text-center text-sm"
           >
             Ver cuentas
           </Link>
@@ -397,14 +397,14 @@ export function TransactionsPage() {
             {activeChips.map((chip) => (
               <span
                 key={chip.key}
-                className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 py-1 pl-3 pr-1.5 text-xs font-semibold text-teal-900"
+                className="inline-flex items-center gap-1 rounded-full border border-monei-lime/35 bg-monei-lime/12 py-1 pl-3 pr-1.5 text-xs font-semibold text-monei-lime"
               >
                 <span>{chip.label}</span>
                 <button
                   type="button"
                   onClick={chip.onRemove}
                   aria-label={`Quitar filtro ${chip.label}`}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-teal-800 hover:bg-teal-200/70 focus-visible:outline-2 focus-visible:outline-teal-700"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-monei-lime transition hover:bg-monei-lime/20 focus-visible:outline-2 focus-visible:outline-monei-lime"
                 >
                   ×
                 </button>
@@ -413,7 +413,7 @@ export function TransactionsPage() {
             <button
               type="button"
               onClick={clearAllFilters}
-              className="min-h-11 rounded-xl px-3 text-xs font-semibold text-teal-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700"
+              className="min-h-11 rounded-2xl px-3 text-xs font-semibold text-monei-muted underline-offset-2 transition hover:text-monei-lime hover:underline focus-visible:outline-2 focus-visible:outline-monei-lime"
             >
               Limpiar filtros
             </button>
@@ -421,47 +421,45 @@ export function TransactionsPage() {
         ) : null}
 
         {hasUrlValidationError ? (
-          <section
-            role="alert"
-            className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
-          >
+          <section role="alert" className="monei-card space-y-4 border-monei-expense/35 p-5">
             <div className="space-y-1">
-              <p className="text-base font-semibold text-slate-900">
+              <p className="text-base font-semibold text-monei-text">
                 Los filtros ingresados no son válidos
               </p>
-              <p className="text-sm text-red-700">{urlErrorMessage}</p>
+              <p className="text-sm text-monei-expense">{urlErrorMessage}</p>
             </div>
             <button
               type="button"
               onClick={clearAllFilters}
-              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              className="monei-btn-primary w-full px-4 py-3 text-base"
             >
               Limpiar filtros
             </button>
           </section>
         ) : transactionsQuery.isLoading ? (
-          <section
-            role="status"
-            aria-live="polite"
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
-            <p className="text-base font-medium text-slate-800">Cargando tus movimientos…</p>
-            <p className="mt-1 text-sm text-slate-500">
-              Estamos consultando tu historial reciente.
-            </p>
+          <section role="status" aria-live="polite" className="monei-card space-y-3 p-5">
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 animate-pulse rounded-full bg-monei-lime"
+              />
+              <p className="text-base font-semibold text-monei-text">Cargando tus movimientos…</p>
+            </div>
+            <p className="text-sm text-monei-muted">Estamos consultando tu historial reciente.</p>
+            <div aria-hidden="true" className="space-y-2 pt-1">
+              <div className="h-3 w-3/4 animate-pulse rounded-full bg-monei-elevated" />
+              <div className="h-3 w-1/2 animate-pulse rounded-full bg-monei-elevated" />
+            </div>
           </section>
         ) : transactionsQuery.isError && !transactionsQuery.data ? (
-          <section
-            role="alert"
-            className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
-          >
+          <section role="alert" className="monei-card space-y-4 border-monei-expense/35 p-5">
             <div className="space-y-1">
-              <p className="text-base font-semibold text-slate-900">
+              <p className="text-base font-semibold text-monei-text">
                 {backendInitialErrorMessage
                   ? 'Los filtros ingresados no son válidos'
                   : 'No pudimos cargar tus movimientos'}
               </p>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-monei-muted">
                 {backendInitialErrorMessage ?? 'Revisa tu conexión e intenta de nuevo.'}
               </p>
             </div>
@@ -470,7 +468,7 @@ export function TransactionsPage() {
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-semibold text-slate-800 transition hover:bg-slate-100"
+                  className="monei-btn-secondary flex-1 px-4 py-3 text-base"
                 >
                   Limpiar filtros
                 </button>
@@ -479,7 +477,7 @@ export function TransactionsPage() {
                 type="button"
                 onClick={() => void transactionsQuery.refetch()}
                 disabled={transactionsQuery.isFetching}
-                className="min-h-11 flex-1 rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                className="monei-btn-primary flex-1 px-4 py-3 text-base"
               >
                 {transactionsQuery.isFetching ? 'Reintentando…' : 'Reintentar'}
               </button>
@@ -490,38 +488,38 @@ export function TransactionsPage() {
             {totals ? (
               <section
                 aria-label="Totales del período filtrado"
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                className="monei-card-forest p-5"
               >
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div>
-                    <span className="block text-xs font-medium text-slate-500">Ingresos</span>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-white/10 bg-monei-bg/35 px-3.5 py-3">
+                    <span className="block text-xs font-medium text-monei-text/75">Ingresos</span>
                     <MoneyText
                       as="span"
                       amount={totals.income}
                       type="INCOME"
-                      className="text-base font-bold"
+                      className="mt-0.5 block text-lg font-bold tracking-tight"
                     />
                   </div>
-                  <div>
-                    <span className="block text-xs font-medium text-slate-500">Gastos</span>
+                  <div className="rounded-2xl border border-white/10 bg-monei-bg/35 px-3.5 py-3">
+                    <span className="block text-xs font-medium text-monei-text/75">Gastos</span>
                     <MoneyText
                       as="span"
                       amount={totals.expense}
                       type="EXPENSE"
-                      className="text-base font-bold"
+                      className="mt-0.5 block text-lg font-bold tracking-tight"
                     />
                   </div>
-                  <div>
-                    <span className="block text-xs font-medium text-slate-500">Neto</span>
+                  <div className="rounded-2xl border border-white/10 bg-monei-bg/35 px-3.5 py-3">
+                    <span className="block text-xs font-medium text-monei-text/75">Neto</span>
                     <MoneyText
                       as="span"
                       amount={totals.net}
                       type="BALANCE"
-                      className="text-base font-bold"
+                      className="mt-0.5 block text-lg font-bold tracking-tight"
                     />
                   </div>
                 </div>
-                <p className="mt-2 text-[11px] text-slate-500">
+                <p className="mt-3 text-[11px] text-monei-text/70">
                   Totales del conjunto filtrado (sin incluir transferencias).
                 </p>
               </section>
@@ -529,32 +527,32 @@ export function TransactionsPage() {
 
             {transactions.length === 0 ? (
               filtersActive ? (
-                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-                  <h2 className="text-lg font-semibold text-slate-900">
+                <section className="monei-card space-y-4 p-6 text-center">
+                  <h2 className="text-lg font-semibold text-monei-text">
                     No encontramos movimientos con estos filtros
                   </h2>
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-monei-muted">
                     Prueba ajustando el rango de fechas, categorías o cuentas seleccionadas.
                   </p>
                   <button
                     type="button"
                     onClick={clearAllFilters}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                    className="monei-btn-primary w-full px-4 py-3 text-base"
                   >
                     Limpiar filtros
                   </button>
                 </section>
               ) : (
-                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-                  <h2 className="text-lg font-semibold text-slate-900">
+                <section className="monei-card space-y-4 p-6 text-center">
+                  <h2 className="text-lg font-semibold text-monei-text">
                     Aún no tienes movimientos registrados
                   </h2>
-                  <p className="text-sm text-slate-600">
+                  <p className="text-sm text-monei-muted">
                     Registra tu primer gasto o ingreso para comenzar a seguir el estado de tus cuentas.
                   </p>
                   <Link
                     to="/movimientos/nuevo"
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                    className="monei-btn-primary w-full px-4 py-3 text-base"
                   >
                     Registrar mi primer movimiento
                   </Link>
@@ -562,7 +560,7 @@ export function TransactionsPage() {
               )
             ) : (
               <>
-                <p className="text-xs font-medium text-slate-500">
+                <p className="text-xs font-medium text-monei-muted">
                   {totalElements === 1
                     ? '1 movimiento encontrado'
                     : `${totalElements} movimientos registrados`}
@@ -577,7 +575,7 @@ export function TransactionsPage() {
                     >
                       <h2
                         id={`day-${group.date}`}
-                        className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-600"
+                        className="px-1 text-xs font-semibold uppercase tracking-wider text-monei-muted"
                       >
                         <time dateTime={group.date}>{group.heading}</time>
                       </h2>
@@ -591,14 +589,14 @@ export function TransactionsPage() {
                           return (
                             <li
                               key={tx.id}
-                              className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-4"
+                              className="monei-card p-4 transition hover:border-monei-border-strong"
                             >
                               <div className="flex items-start justify-between gap-2.5 sm:gap-3">
                                 <div className="flex min-w-0 flex-1 items-start gap-3">
                                   {tx.type === 'TRANSFER' ? (
                                     <span
                                       aria-hidden="true"
-                                      className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-600 text-white"
+                                      className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-monei-border-strong bg-monei-navy text-monei-text"
                                     >
                                       <svg
                                         viewBox="0 0 24 24"
@@ -618,8 +616,8 @@ export function TransactionsPage() {
                                   ) : (
                                     <span
                                       aria-hidden="true"
-                                      className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white"
-                                      style={{ backgroundColor: tx.categoryColor ?? '#0F766E' }}
+                                      className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ring-2 ring-white/10"
+                                      style={{ backgroundColor: tx.categoryColor ?? '#1B3A2B' }}
                                     >
                                       <CategoryIcon
                                         icon={tx.categoryIcon ?? 'ellipsis'}
@@ -630,7 +628,7 @@ export function TransactionsPage() {
 
                                   <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                      <p className="truncate text-base font-semibold text-slate-900">
+                                      <p className="truncate text-base font-semibold text-monei-text">
                                         {title}
                                       </p>
                                       <span
@@ -640,14 +638,16 @@ export function TransactionsPage() {
                                       </span>
                                     </div>
 
-                                    <p className="text-xs text-slate-600">
+                                    <p className="text-xs text-monei-muted">
                                       {tx.type === 'TRANSFER'
                                         ? `Entre cuentas · ${shortDate}`
                                         : `${tx.accountName ?? 'Cuenta'} · ${shortDate}`}
                                     </p>
 
                                     {tx.note ? (
-                                      <p className="break-words text-sm text-slate-700">{tx.note}</p>
+                                      <p className="break-words text-sm text-monei-text/85">
+                                        {tx.note}
+                                      </p>
                                     ) : null}
 
                                     {tx.tags.length > 0 ? (
@@ -655,7 +655,7 @@ export function TransactionsPage() {
                                         {tx.tags.map((tag) => (
                                           <span
                                             key={tag.id}
-                                            className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700"
+                                            className="rounded-full border border-monei-border bg-monei-elevated px-2.5 py-0.5 text-xs font-medium text-monei-muted"
                                           >
                                             #{tag.name}
                                           </span>
@@ -671,13 +671,13 @@ export function TransactionsPage() {
                                     amount={tx.amount}
                                     currency={tx.currency}
                                     type={tx.type}
-                                    className="text-right text-sm font-bold sm:text-base"
+                                    className="text-right text-base font-bold sm:text-lg"
                                   />
                                   <div className="flex items-center gap-0.5">
                                     <Link
                                       to={`/movimientos/${tx.id}/editar`}
                                       aria-label={`Editar movimiento ${title}`}
-                                      className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                                      className="inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-semibold text-monei-lime transition hover:bg-monei-lime/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
                                     >
                                       Editar
                                     </Link>
@@ -688,7 +688,7 @@ export function TransactionsPage() {
                                         setDeletingTransaction(tx);
                                       }}
                                       aria-label={`Eliminar movimiento ${title}`}
-                                      className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                                      className="inline-flex min-h-11 items-center rounded-xl px-2.5 text-xs font-semibold text-monei-expense transition hover:bg-monei-expense/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-expense"
                                     >
                                       Eliminar
                                     </button>
@@ -704,18 +704,15 @@ export function TransactionsPage() {
                 </div>
 
                 {isFetchNextPageError ? (
-                  <div
-                    role="alert"
-                    className="space-y-3 rounded-2xl border border-red-200 bg-white p-4 shadow-xs"
-                  >
-                    <p className="text-sm font-medium text-red-800">
+                  <div role="alert" className="monei-card space-y-3 border-monei-expense/35 p-4">
+                    <p className="text-sm font-medium text-monei-expense">
                       No pudimos cargar más movimientos. Revisa tu conexión e intenta de nuevo.
                     </p>
                     <button
                       type="button"
                       onClick={() => void fetchNextPage()}
                       disabled={isFetchingNextPage}
-                      className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                      className="monei-btn-primary w-full px-4 py-2.5 text-sm"
                     >
                       Reintentar
                     </button>
@@ -729,7 +726,7 @@ export function TransactionsPage() {
                       type="button"
                       onClick={() => void fetchNextPage()}
                       disabled={isFetchingNextPage}
-                      className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                      className="monei-btn-secondary w-full px-4 py-2.5 text-sm"
                     >
                       {isFetchingNextPage ? 'Cargando más…' : 'Cargar más'}
                     </button>

@@ -30,25 +30,25 @@ export function DeleteAccountDialog({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/50 px-4 py-6"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-xs"
       role="presentation"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-account-dialog-title"
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+        className="monei-card-elevated w-full max-w-md p-6"
       >
         <h2
           id="delete-account-dialog-title"
-          className="text-lg font-bold text-slate-900"
+          className="text-lg font-bold text-monei-text"
         >
           {willArchive
             ? `¿Archivar «${account.name}»?`
             : `¿Eliminar «${account.name}»?`}
         </h2>
 
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+        <p className="mt-2 text-sm leading-relaxed text-monei-muted">
           {willArchive
             ? 'Esta cuenta se archivará porque tiene movimientos registrados. Tu historial se conservará intacto, pero dejará de sumar en el saldo total y no aparecerá al registrar movimientos nuevos.'
             : 'Esta cuenta no tiene movimientos registrados, por lo que se eliminará de forma permanente.'}
@@ -57,7 +57,7 @@ export function DeleteAccountDialog({
         {error ? (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            className="mt-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/10 px-4 py-3 text-sm text-monei-expense"
           >
             {error}
           </div>
@@ -68,7 +68,7 @@ export function DeleteAccountDialog({
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 sm:w-auto"
+            className="monei-btn-secondary w-full px-4 py-2.5 text-sm sm:w-auto"
           >
             Cancelar
           </button>
@@ -76,10 +76,10 @@ export function DeleteAccountDialog({
             type="button"
             onClick={onConfirm}
             disabled={isSubmitting}
-            className={`min-h-11 w-full rounded-xl px-4 py-2.5 text-sm font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 sm:w-auto ${
+            className={`min-h-11 w-full rounded-2xl px-4 py-2.5 text-sm font-semibold text-monei-bg transition disabled:opacity-60 sm:w-auto ${
               willArchive
-                ? 'bg-amber-700 hover:bg-amber-800'
-                : 'bg-red-700 hover:bg-red-800'
+                ? 'bg-amber-400/90 hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime'
+                : 'bg-monei-expense hover:bg-red-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-expense'
             }`}
           >
             {isSubmitting

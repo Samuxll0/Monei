@@ -43,21 +43,31 @@ export function RegisterPage() {
   };
 
   return (
-    <main className="min-h-dvh bg-slate-50 text-slate-900">
+    <main className="min-h-dvh bg-monei-bg bg-[radial-gradient(ellipse_at_top,_rgba(27,58,43,0.35),_transparent_60%)] text-monei-text">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6 sm:py-10">
-        <header className="mb-6 space-y-1">
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
-          <h1 className="text-2xl font-bold text-slate-900">Crea tu cuenta</h1>
-          <p className="text-sm text-slate-600">
+        <header className="mb-6 space-y-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]"
+            >
+              M
+            </span>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-monei-lime">
+              Monei
+            </p>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-monei-text">Crea tu cuenta</h1>
+          <p className="text-sm text-monei-muted">
             Usa tu correo real. Te enviaremos un enlace para confirmar tu cuenta.
           </p>
         </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="monei-card p-6">
           {serverError ? (
             <div
               role="alert"
-              className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              className="mb-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
             >
               {serverError}
             </div>
@@ -65,27 +75,27 @@ export function RegisterPage() {
 
           <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="name" className="block text-sm font-medium text-slate-800">
+              <label htmlFor="name" className="block text-sm font-medium text-monei-text">
                 Nombre
               </label>
               <input
                 id="name"
                 type="text"
                 autoComplete="name"
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                className="monei-input px-3.5 py-2.5 text-base"
                 placeholder="Tu nombre"
                 aria-invalid={errors.name ? 'true' : 'false'}
                 {...register('name')}
               />
               {errors.name ? (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-monei-expense">
                   {errors.name.message}
                 </p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-sm font-medium text-slate-800">
+              <label htmlFor="email" className="block text-sm font-medium text-monei-text">
                 Correo electrónico
               </label>
               <input
@@ -93,53 +103,56 @@ export function RegisterPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                className="monei-input px-3.5 py-2.5 text-base"
                 placeholder="tu@correo.com"
                 aria-invalid={errors.email ? 'true' : 'false'}
                 {...register('email')}
               />
               {errors.email ? (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-monei-expense">
                   {errors.email.message}
                 </p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-sm font-medium text-slate-800">
+              <label htmlFor="password" className="block text-sm font-medium text-monei-text">
                 Contraseña
               </label>
               <input
                 id="password"
                 type="password"
                 autoComplete="new-password"
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                className="monei-input px-3.5 py-2.5 text-base"
                 placeholder="Mínimo 8 caracteres"
                 aria-invalid={errors.password ? 'true' : 'false'}
                 {...register('password')}
               />
               {errors.password ? (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-monei-expense">
                   {errors.password.message}
                 </p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-800">
+              <label
+                htmlFor="confirmPassword"
+                className="block text-sm font-medium text-monei-text"
+              >
                 Confirmar contraseña
               </label>
               <input
                 id="confirmPassword"
                 type="password"
                 autoComplete="new-password"
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                className="monei-input px-3.5 py-2.5 text-base"
                 placeholder="Repite tu contraseña"
                 aria-invalid={errors.confirmPassword ? 'true' : 'false'}
                 {...register('confirmPassword')}
               />
               {errors.confirmPassword ? (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-monei-expense">
                   {errors.confirmPassword.message}
                 </p>
               ) : null}
@@ -148,7 +161,7 @@ export function RegisterPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              className="monei-btn-primary w-full px-4 py-3 text-base"
             >
               {isSubmitting ? 'Creando cuenta…' : 'Crear cuenta'}
             </button>

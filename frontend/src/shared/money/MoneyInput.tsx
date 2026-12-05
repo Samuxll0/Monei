@@ -41,11 +41,15 @@ export function MoneyInput({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-800">
+      <label htmlFor={id} className="block text-sm font-medium text-monei-muted">
         {label}
       </label>
-      <div className="flex min-h-14 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 focus-within:border-teal-700 focus-within:ring-2 focus-within:ring-teal-700/20">
-        <span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">
+      <div
+        className={`flex min-h-14 items-center gap-2.5 rounded-2xl border bg-monei-elevated px-3.5 transition focus-within:border-monei-lime focus-within:ring-2 focus-within:ring-monei-lime/20 ${
+          error ? 'border-monei-expense/70' : 'border-white/12'
+        }`}
+      >
+        <span className="shrink-0 rounded-xl border border-white/10 bg-monei-surface px-2.5 py-1 text-xs font-semibold text-monei-lime">
           {currency}
         </span>
         <input
@@ -66,11 +70,11 @@ export function MoneyInput({
             setDisplayValue(parsed.display);
             onChange(parsed.normalized);
           }}
-          className="min-h-12 min-w-0 w-full bg-transparent text-right text-2xl font-bold tracking-tight tabular-nums text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+          className="min-h-12 min-w-0 w-full bg-transparent text-right text-2xl font-bold tracking-tight tabular-nums text-monei-text placeholder:text-monei-muted/60 focus:outline-none disabled:opacity-60"
         />
       </div>
       {error ? (
-        <p id={errorId} className="text-xs font-medium text-red-700">
+        <p id={errorId} className="text-xs font-medium text-monei-expense">
           {error}
         </p>
       ) : null}

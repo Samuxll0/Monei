@@ -84,32 +84,43 @@ export function LoginPage() {
   };
 
   return (
-    <main className="min-h-dvh bg-slate-50 text-slate-900">
+    <main className="min-h-dvh bg-monei-bg bg-[radial-gradient(ellipse_at_top,_rgba(27,58,43,0.35),_transparent_60%)] text-monei-text">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6 sm:py-10">
-        <header className="mb-6 space-y-1">
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
-          <h1 className="text-2xl font-bold text-slate-900">Inicia sesión</h1>
-          <p className="text-sm text-slate-600">
+        <header className="mb-6 space-y-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]"
+            >
+              M
+            </span>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-monei-lime">
+              Monei
+            </p>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-monei-text">Inicia sesión</h1>
+          <p className="text-sm text-monei-muted">
             Ingresa con tu correo verificado para acceder a tus cuentas.
           </p>
         </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="monei-card p-6">
           {unverifiedEmail ? (
             <div
               role="alert"
-              className="mb-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              className="mb-4 space-y-3 rounded-2xl border border-amber-400/35 bg-amber-400/12 px-4 py-3.5 text-sm text-amber-200"
             >
               <p className="font-semibold">Tu cuenta aún no está verificada.</p>
               <p>
                 Revisa tu bandeja de entrada o carpeta de spam en{' '}
-                <strong className="break-all">{unverifiedEmail}</strong> para activar tu cuenta.
+                <strong className="break-all text-monei-text">{unverifiedEmail}</strong> para
+                activar tu cuenta.
               </p>
               <button
                 type="button"
                 onClick={() => void handleResend()}
                 disabled={isResending}
-                className="min-h-11 w-full rounded-xl border border-amber-400 bg-white px-4 py-2.5 text-sm font-semibold text-amber-900 transition hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                className="min-h-11 w-full rounded-2xl border border-amber-400/45 bg-amber-400/15 px-4 py-2.5 text-sm font-semibold text-amber-100 transition hover:bg-amber-400/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime disabled:opacity-60"
               >
                 {isResending ? 'Reenviando correo…' : 'Reenviar correo'}
               </button>
@@ -119,7 +130,7 @@ export function LoginPage() {
           {resendFeedback ? (
             <div
               role="status"
-              className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+              className="mb-4 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm text-monei-income"
             >
               {resendFeedback}
             </div>
@@ -128,7 +139,7 @@ export function LoginPage() {
           {serverError ? (
             <div
               role="alert"
-              className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              className="mb-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
             >
               {serverError}
             </div>
@@ -136,7 +147,7 @@ export function LoginPage() {
 
           <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-sm font-medium text-slate-800">
+              <label htmlFor="email" className="block text-sm font-medium text-monei-text">
                 Correo electrónico
               </label>
               <input
@@ -144,33 +155,33 @@ export function LoginPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                className="monei-input px-3.5 py-2.5 text-base"
                 placeholder="tu@correo.com"
                 aria-invalid={errors.email ? 'true' : 'false'}
                 {...register('email')}
               />
               {errors.email ? (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-monei-expense">
                   {errors.email.message}
                 </p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-sm font-medium text-slate-800">
+              <label htmlFor="password" className="block text-sm font-medium text-monei-text">
                 Contraseña
               </label>
               <input
                 id="password"
                 type="password"
                 autoComplete="current-password"
-                className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                className="monei-input px-3.5 py-2.5 text-base"
                 placeholder="Tu contraseña"
                 aria-invalid={errors.password ? 'true' : 'false'}
                 {...register('password')}
               />
               {errors.password ? (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-monei-expense">
                   {errors.password.message}
                 </p>
               ) : null}
@@ -179,22 +190,22 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              className="monei-btn-primary w-full px-4 py-3 text-base"
             >
               {isSubmitting ? 'Iniciando sesión…' : 'Iniciar sesión'}
             </button>
           </form>
 
-          <div className="mt-4 flex flex-col items-center gap-1 border-t border-slate-100 pt-4 text-center">
+          <div className="mt-5 flex flex-col items-center gap-1 border-t border-monei-border pt-4 text-center">
             <Link
               to="/recuperar"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
+              className="inline-flex min-h-11 items-center justify-center rounded-2xl px-4 text-sm font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
             >
               ¿Olvidaste tu contraseña?
             </Link>
             <Link
               to="/registro"
-              className="inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold text-teal-700 hover:underline"
+              className="inline-flex min-h-11 items-center justify-center rounded-2xl px-4 text-sm font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
             >
               ¿No tienes cuenta? Crear cuenta
             </Link>

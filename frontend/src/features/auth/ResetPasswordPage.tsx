@@ -49,43 +49,47 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <main className="min-h-dvh bg-slate-50 text-slate-900">
+    <main className="min-h-dvh bg-monei-bg bg-[radial-gradient(ellipse_at_top,_rgba(27,58,43,0.35),_transparent_60%)] text-monei-text">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6 sm:py-10">
-        <header className="mb-6 space-y-1">
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
-          <h1 className="text-2xl font-bold text-slate-900">Nueva contraseña</h1>
-          <p className="text-sm text-slate-600">
+        <header className="mb-6 space-y-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]"
+            >
+              M
+            </span>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-monei-lime">
+              Monei
+            </p>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-monei-text">Nueva contraseña</h1>
+          <p className="text-sm text-monei-muted">
             Elige una contraseña nueva de al menos 8 caracteres para tu cuenta.
           </p>
         </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="monei-card p-6">
           {!token ? (
             <div role="alert" className="space-y-4">
-              <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+              <span className="inline-flex items-center rounded-full border border-monei-expense/30 bg-monei-expense/15 px-3 py-1 text-xs font-semibold text-monei-expense">
                 Enlace incompleto
               </span>
-              <p className="text-sm text-slate-700">
+              <p className="text-sm text-monei-muted">
                 El enlace de recuperación está incompleto o no es válido.
               </p>
-              <Link
-                to="/recuperar"
-                className="flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-              >
+              <Link to="/recuperar" className="monei-btn-primary w-full px-4 py-3 text-base">
                 Pedir otro enlace
               </Link>
             </div>
           ) : successMessage ? (
             <div role="status" className="space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-monei-income/30 bg-monei-income/15 px-3 py-1 text-xs font-semibold text-monei-income">
                 <span aria-hidden="true">✓</span>
                 Contraseña actualizada
               </span>
-              <p className="text-base font-semibold text-slate-900">{successMessage}</p>
-              <Link
-                to="/login"
-                className="flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-              >
+              <p className="text-base font-semibold text-monei-text">{successMessage}</p>
+              <Link to="/login" className="monei-btn-primary w-full px-4 py-3 text-base">
                 Iniciar sesión
               </Link>
             </div>
@@ -94,14 +98,11 @@ export function ResetPasswordPage() {
               {serverError ? (
                 <div
                   role="alert"
-                  className="mb-4 space-y-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                  className="mb-4 space-y-3 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
                 >
                   <p>{serverError}</p>
                   {isTokenError ? (
-                    <Link
-                      to="/recuperar"
-                      className="flex min-h-11 w-full items-center justify-center rounded-xl border border-red-300 bg-white px-4 py-2.5 text-sm font-semibold text-red-800 transition hover:bg-red-100"
-                    >
+                    <Link to="/recuperar" className="monei-btn-danger w-full px-4 py-2.5 text-sm">
                       Pedir otro enlace
                     </Link>
                   ) : null}
@@ -110,20 +111,23 @@ export function ResetPasswordPage() {
 
               <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <div className="space-y-1.5">
-                  <label htmlFor="newPassword" className="block text-sm font-medium text-slate-800">
+                  <label
+                    htmlFor="newPassword"
+                    className="block text-sm font-medium text-monei-text"
+                  >
                     Nueva contraseña
                   </label>
                   <input
                     id="newPassword"
                     type="password"
                     autoComplete="new-password"
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                    className="monei-input px-3.5 py-2.5 text-base"
                     placeholder="Mínimo 8 caracteres"
                     aria-invalid={errors.newPassword ? 'true' : 'false'}
                     {...register('newPassword')}
                   />
                   {errors.newPassword ? (
-                    <p role="alert" className="text-sm text-red-700">
+                    <p role="alert" className="text-sm text-monei-expense">
                       {errors.newPassword.message}
                     </p>
                   ) : null}
@@ -132,7 +136,7 @@ export function ResetPasswordPage() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="confirmPassword"
-                    className="block text-sm font-medium text-slate-800"
+                    className="block text-sm font-medium text-monei-text"
                   >
                     Confirmar nueva contraseña
                   </label>
@@ -140,13 +144,13 @@ export function ResetPasswordPage() {
                     id="confirmPassword"
                     type="password"
                     autoComplete="new-password"
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                    className="monei-input px-3.5 py-2.5 text-base"
                     placeholder="Repite tu nueva contraseña"
                     aria-invalid={errors.confirmPassword ? 'true' : 'false'}
                     {...register('confirmPassword')}
                   />
                   {errors.confirmPassword ? (
-                    <p role="alert" className="text-sm text-red-700">
+                    <p role="alert" className="text-sm text-monei-expense">
                       {errors.confirmPassword.message}
                     </p>
                   ) : null}
@@ -155,7 +159,7 @@ export function ResetPasswordPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                  className="monei-btn-primary w-full px-4 py-3 text-base"
                 >
                   {isSubmitting ? 'Guardando contraseña…' : 'Guardar nueva contraseña'}
                 </button>

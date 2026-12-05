@@ -36,25 +36,25 @@ export function DeleteTransactionDialog({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/50 px-4 py-6"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-xs"
       role="presentation"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-transaction-dialog-title"
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+        className="monei-card-elevated w-full max-w-md p-6"
       >
         <h2
           id="delete-transaction-dialog-title"
-          className="text-lg font-bold text-slate-900"
+          className="text-lg font-bold text-monei-text"
         >
           ¿Eliminar este movimiento?
         </h2>
 
-        <div className="mt-3 space-y-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm">
+        <div className="mt-3 space-y-1 rounded-2xl border border-white/8 bg-monei-surface px-4 py-3.5 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-slate-900">
+            <span className="font-semibold text-monei-text">
               {getTransactionTitle(transaction)}
             </span>
             <MoneyText
@@ -64,24 +64,24 @@ export function DeleteTransactionDialog({
               className="font-bold"
             />
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-monei-muted">
             {transaction.type === 'TRANSFER'
               ? `Transferencia · ${transaction.occurredOn}`
               : `${transaction.accountName ?? 'Cuenta'} · ${transaction.occurredOn}`}
           </p>
           {transaction.note ? (
-            <p className="pt-1 text-slate-700">Nota: {transaction.note}</p>
+            <p className="pt-1 text-monei-text/90">Nota: {transaction.note}</p>
           ) : null}
         </div>
 
-        <p className="mt-3 text-sm leading-relaxed text-slate-600">
+        <p className="mt-3 text-sm leading-relaxed text-monei-muted">
           Esta acción eliminará el movimiento de forma permanente y recalculará el saldo de tus cuentas como si nunca hubiera existido.
         </p>
 
         {error ? (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            className="mt-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/10 px-4 py-3 text-sm text-monei-expense"
           >
             {error}
           </div>
@@ -92,7 +92,7 @@ export function DeleteTransactionDialog({
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 sm:w-auto"
+            className="monei-btn-secondary w-full px-4 py-2.5 text-sm sm:w-auto"
           >
             Cancelar
           </button>
@@ -100,7 +100,7 @@ export function DeleteTransactionDialog({
             type="button"
             onClick={onConfirm}
             disabled={isSubmitting}
-            className="min-h-11 w-full rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60 sm:w-auto"
+            className="min-h-11 w-full rounded-2xl bg-monei-expense px-4 py-2.5 text-sm font-semibold text-monei-bg transition hover:bg-red-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-expense disabled:opacity-60 sm:w-auto"
           >
             {isSubmitting ? 'Eliminando…' : 'Eliminar'}
           </button>

@@ -54,49 +54,65 @@ export function VerifyEmailPage() {
   }, [token]);
 
   return (
-    <main className="min-h-dvh bg-slate-50 text-slate-900">
+    <main className="min-h-dvh bg-monei-bg bg-[radial-gradient(ellipse_at_top,_rgba(27,58,43,0.35),_transparent_60%)] text-monei-text">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6 sm:py-10">
-        <header className="mb-6 space-y-1">
-          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
-          <h1 className="text-2xl font-bold text-slate-900">Verificación de correo</h1>
+        <header className="mb-6 space-y-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]"
+            >
+              M
+            </span>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-monei-lime">
+              Monei
+            </p>
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-monei-text">
+            Verificación de correo
+          </h1>
         </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="monei-card p-6">
           {state.status === 'loading' ? (
-            <div role="status" className="space-y-2">
-              <p className="text-base font-semibold text-slate-900">Verificando tu correo…</p>
-              <p className="text-sm text-slate-600">
+            <div role="status" className="space-y-3">
+              <div className="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 animate-pulse rounded-full bg-monei-lime"
+                />
+                <p className="text-base font-semibold text-monei-text">Verificando tu correo…</p>
+              </div>
+              <p className="text-sm text-monei-muted">
                 Espera un momento mientras confirmamos tu enlace.
               </p>
+              <div aria-hidden="true" className="h-2 w-2/3 animate-pulse rounded-full bg-monei-elevated" />
             </div>
           ) : state.status === 'success' ? (
             <div className="space-y-4">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-monei-income/30 bg-monei-income/15 px-3 py-1 text-xs font-semibold text-monei-income">
                 <span aria-hidden="true">✓</span>
                 Cuenta activada
               </span>
-              <p className="text-base font-semibold text-slate-900">
+              <p className="text-base font-semibold text-monei-text">
                 Correo verificado, ya puedes iniciar sesión
               </p>
-              <Link
-                to="/login"
-                className="flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-              >
+              <Link to="/login" className="monei-btn-primary w-full px-4 py-3 text-base">
                 Iniciar sesión
               </Link>
             </div>
           ) : (
             <div role="alert" className="space-y-4">
-              <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+              <span className="inline-flex items-center rounded-full border border-monei-expense/30 bg-monei-expense/15 px-3 py-1 text-xs font-semibold text-monei-expense">
                 No se pudo verificar
               </span>
-              <p className="text-base font-semibold text-slate-900">
+              <p className="text-base font-semibold text-monei-text">
                 El enlace venció o ya se usó
               </p>
-              <p className="text-sm text-slate-600">{state.message}</p>
+              <p className="text-sm text-monei-muted">{state.message}</p>
               <Link
                 to="/revisa-tu-correo"
-                className="flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                className="monei-btn-primary w-full px-4 py-3 text-base"
               >
                 Pedir otro enlace
               </Link>

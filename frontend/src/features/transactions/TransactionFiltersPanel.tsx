@@ -90,21 +90,21 @@ export function TransactionFiltersPanel({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-slate-900/50 transition-opacity"
+        className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity"
       />
 
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 flex max-h-[85dvh] w-full flex-col rounded-t-3xl bg-white shadow-xl sm:h-dvh sm:max-h-dvh sm:max-w-md sm:rounded-t-none sm:rounded-l-2xl"
+        className="relative z-10 flex max-h-[85dvh] w-full flex-col rounded-t-[28px] border-t border-monei-border-strong bg-monei-surface text-monei-text shadow-[var(--monei-shadow-elevated)] sm:h-dvh sm:max-h-dvh sm:max-w-md sm:rounded-t-none sm:rounded-l-[28px] sm:border-t-0 sm:border-l"
       >
-        <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <header className="flex items-center justify-between border-b border-monei-border px-5 py-4">
           <div>
-            <h2 id={titleId} className="text-lg font-bold text-slate-900">
+            <h2 id={titleId} className="text-lg font-bold text-monei-text">
               Filtrar movimientos
             </h2>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-monei-muted">
               Combina fecha, tipo, categorías, cuentas o monto.
             </p>
           </div>
@@ -112,7 +112,7 @@ export function TransactionFiltersPanel({
             type="button"
             onClick={onClose}
             aria-label="Cerrar panel de filtros"
-            className="min-h-11 rounded-xl px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="min-h-11 rounded-2xl px-3 text-sm font-semibold text-monei-muted transition hover:bg-white/5 hover:text-monei-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
           >
             Cerrar
           </button>
@@ -120,10 +120,10 @@ export function TransactionFiltersPanel({
 
         <div className="flex-1 space-y-6 overflow-y-auto px-5 py-4">
           <fieldset className="space-y-2.5">
-            <legend className="text-sm font-semibold text-slate-900">Rango de fechas</legend>
+            <legend className="text-sm font-semibold text-monei-text">Rango de fechas</legend>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <label htmlFor="filter-from" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="filter-from" className="block text-xs font-medium text-monei-muted">
                   Desde
                 </label>
                 <input
@@ -135,11 +135,11 @@ export function TransactionFiltersPanel({
                     setDraft((prev) => ({ ...prev, from: value }));
                     setErrors((prev) => ({ ...prev, dateRange: undefined }));
                   }}
-                  className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                  className="monei-input px-3 text-sm"
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="filter-to" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="filter-to" className="block text-xs font-medium text-monei-muted">
                   Hasta
                 </label>
                 <input
@@ -151,19 +151,19 @@ export function TransactionFiltersPanel({
                     setDraft((prev) => ({ ...prev, to: value }));
                     setErrors((prev) => ({ ...prev, dateRange: undefined }));
                   }}
-                  className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+                  className="monei-input px-3 text-sm"
                 />
               </div>
             </div>
             {errors.dateRange ? (
-              <p role="alert" className="text-xs font-medium text-red-700">
+              <p role="alert" className="text-xs font-medium text-monei-expense">
                 {errors.dateRange}
               </p>
             ) : null}
           </fieldset>
 
           <fieldset className="space-y-2.5">
-            <legend className="text-sm font-semibold text-slate-900">Tipo de movimiento</legend>
+            <legend className="text-sm font-semibold text-monei-text">Tipo de movimiento</legend>
             <div className="grid grid-cols-2 gap-2">
               {TYPE_OPTIONS.map((option) => {
                 const selected =
@@ -179,10 +179,10 @@ export function TransactionFiltersPanel({
                         type: option.value === 'ALL' ? undefined : option.value,
                       }))
                     }
-                    className={`min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                    className={`min-h-11 rounded-2xl border px-3 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
                       selected
-                        ? 'border-teal-700 bg-teal-50 text-teal-800'
-                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-monei-lime bg-monei-lime/15 text-monei-lime'
+                        : 'border-monei-border bg-monei-elevated text-monei-muted hover:border-monei-border-strong hover:text-monei-text'
                     }`}
                   >
                     {option.label}
@@ -193,30 +193,30 @@ export function TransactionFiltersPanel({
           </fieldset>
 
           <fieldset className="space-y-2.5">
-            <legend className="text-sm font-semibold text-slate-900">Categorías</legend>
+            <legend className="text-sm font-semibold text-monei-text">Categorías</legend>
             {draft.type === 'TRANSFER' ? (
-              <p className="rounded-xl bg-slate-100 px-3 py-2.5 text-xs text-slate-700">
+              <p className="rounded-2xl border border-monei-border bg-monei-elevated px-3.5 py-2.5 text-xs text-monei-muted">
                 Las transferencias no llevan categoría; filtrar por categoría las excluye del resultado.
               </p>
             ) : (
               <>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-monei-muted">
                   Elegir una categoría padre incluye automáticamente sus subcategorías.
                 </p>
                 {isLoadingCatalogs ? (
-                  <p className="text-xs text-slate-500">Cargando categorías…</p>
+                  <p className="text-xs text-monei-muted">Cargando categorías…</p>
                 ) : (
                   <div className="space-y-3">
                     {visibleCategoryGroups.map((group) =>
                       group.items.length > 0 ? (
                         <div key={group.title} className="space-y-1">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-monei-muted">
                             {group.title}
                           </p>
                           <div className="space-y-1">
                             {group.items.map((parent) => (
                               <div key={parent.id} className="space-y-1">
-                                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
+                                <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-2.5 py-1.5 text-sm text-monei-text transition hover:bg-white/5">
                                   <input
                                     type="checkbox"
                                     checked={draft.categoryIds.includes(parent.id)}
@@ -226,7 +226,7 @@ export function TransactionFiltersPanel({
                                         categoryIds: toggleId(prev.categoryIds, parent.id),
                                       }))
                                     }
-                                    className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                                    className="h-4 w-4 rounded border-monei-border-strong bg-monei-elevated accent-[#CDE55A] focus:ring-monei-lime"
                                   />
                                   <span
                                     aria-hidden="true"
@@ -236,11 +236,11 @@ export function TransactionFiltersPanel({
                                   <span className="font-medium">{parent.name}</span>
                                 </label>
                                 {parent.children.length > 0 ? (
-                                  <div className="ml-6 space-y-1 border-l border-slate-200 pl-2">
+                                  <div className="ml-6 space-y-1 border-l border-monei-border-strong pl-2">
                                     {parent.children.map((child) => (
                                       <label
                                         key={child.id}
-                                        className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                                        className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-2.5 py-1.5 text-sm text-monei-text/85 transition hover:bg-white/5"
                                       >
                                         <input
                                           type="checkbox"
@@ -251,7 +251,7 @@ export function TransactionFiltersPanel({
                                               categoryIds: toggleId(prev.categoryIds, child.id),
                                             }))
                                           }
-                                          className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                                          className="h-4 w-4 rounded border-monei-border-strong bg-monei-elevated accent-[#CDE55A] focus:ring-monei-lime"
                                         />
                                         <span
                                           aria-hidden="true"
@@ -276,17 +276,17 @@ export function TransactionFiltersPanel({
           </fieldset>
 
           <fieldset className="space-y-2.5">
-            <legend className="text-sm font-semibold text-slate-900">Cuentas</legend>
+            <legend className="text-sm font-semibold text-monei-text">Cuentas</legend>
             {isLoadingCatalogs ? (
-              <p className="text-xs text-slate-500">Cargando cuentas…</p>
+              <p className="text-xs text-monei-muted">Cargando cuentas…</p>
             ) : accounts.length === 0 ? (
-              <p className="text-xs text-slate-500">No tienes cuentas registradas aún.</p>
+              <p className="text-xs text-monei-muted">No tienes cuentas registradas aún.</p>
             ) : (
               <div className="space-y-1">
                 {accounts.map((account) => (
                   <label
                     key={account.id}
-                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm text-slate-800 hover:bg-slate-50"
+                    className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl px-2.5 py-1.5 text-sm text-monei-text transition hover:bg-white/5"
                   >
                     <input
                       type="checkbox"
@@ -297,7 +297,7 @@ export function TransactionFiltersPanel({
                           accountIds: toggleId(prev.accountIds, account.id),
                         }))
                       }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                      className="h-4 w-4 rounded border-monei-border-strong bg-monei-elevated accent-[#CDE55A] focus:ring-monei-lime"
                     />
                     <span>
                       {account.name}
@@ -310,7 +310,7 @@ export function TransactionFiltersPanel({
           </fieldset>
 
           <fieldset className="space-y-3">
-            <legend className="text-sm font-semibold text-slate-900">Rango de monto</legend>
+            <legend className="text-sm font-semibold text-monei-text">Rango de monto</legend>
             <MoneyInput
               id="filter-min-amount"
               label="Monto mínimo"
@@ -346,25 +346,25 @@ export function TransactionFiltersPanel({
               }}
             />
             {errors.amountRange ? (
-              <p role="alert" className="text-xs font-medium text-red-700">
+              <p role="alert" className="text-xs font-medium text-monei-expense">
                 {errors.amountRange}
               </p>
             ) : null}
           </fieldset>
         </div>
 
-        <footer className="flex items-center gap-3 border-t border-slate-200 px-5 py-4">
+        <footer className="flex items-center gap-3 border-t border-monei-border px-5 py-4">
           <button
             type="button"
             onClick={handleClear}
-            className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="monei-btn-secondary flex-1 px-4 py-2.5 text-sm"
           >
             Limpiar filtros
           </button>
           <button
             type="button"
             onClick={handleApply}
-            className="min-h-11 flex-1 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            className="monei-btn-primary flex-1 px-4 py-2.5 text-sm"
           >
             Aplicar filtros
           </button>

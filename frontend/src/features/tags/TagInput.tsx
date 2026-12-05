@@ -105,10 +105,10 @@ export function TagInput({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor="tag-input" className="block text-sm font-medium text-slate-800">
+        <label htmlFor="tag-input" className="block text-sm font-medium text-monei-text">
           {label}
         </label>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-monei-muted">
           {value.length} / {MAX_TAGS_PER_TRANSACTION}
         </span>
       </div>
@@ -118,7 +118,7 @@ export function TagInput({
           {value.map((tag, index) => (
             <li
               key={tag}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 pl-3 pr-1.5 text-sm font-medium text-teal-900"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-monei-lime/30 bg-monei-forest/60 pl-3.5 pr-1.5 text-sm font-medium text-monei-lime"
             >
               <span>#{tag}</span>
               <button
@@ -126,7 +126,7 @@ export function TagInput({
                 disabled={disabled}
                 aria-label={`Quitar etiqueta ${tag}`}
                 onClick={() => handleRemove(index)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-teal-800 transition hover:bg-teal-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700 disabled:opacity-50"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-monei-lime transition hover:bg-monei-lime/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-monei-lime disabled:opacity-50"
               >
                 ×
               </button>
@@ -150,28 +150,28 @@ export function TagInput({
             onBlur={() => setIsFocused(false)}
             onKeyDown={handleKeyDown}
             onChange={handleChange}
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none disabled:bg-slate-100"
+            className="monei-input min-w-0 flex-1 px-4 py-2.5 text-base"
           />
           <button
             type="button"
             disabled={disabled || normalizeTagInput(inputValue) === ''}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => addTags([inputValue])}
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-teal-700 bg-white px-3.5 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-50"
+            className="monei-btn-secondary shrink-0 border-monei-lime/35 px-4 text-sm text-monei-lime hover:bg-monei-lime/10"
           >
             Agregar
           </button>
         </div>
 
         {isFocused && suggestionsQuery.isLoading ? (
-          <p className="mt-1.5 text-xs text-slate-500">Buscando etiquetas…</p>
+          <p className="mt-1.5 text-xs text-monei-muted">Buscando etiquetas…</p>
         ) : null}
 
         {isFocused && suggestions.length > 0 ? (
           <ul
             role="listbox"
             aria-label="Sugerencias de etiquetas"
-            className="mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-md"
+            className="monei-card-elevated mt-1.5 max-h-48 overflow-y-auto rounded-2xl p-1.5"
           >
             {suggestions.map((suggestion) => (
               <li key={suggestion.id} role="option" aria-selected="false">
@@ -179,7 +179,7 @@ export function TagInput({
                   type="button"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => addTags([suggestion.name])}
-                  className="flex min-h-11 w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-800 transition hover:bg-teal-50 hover:text-teal-900 focus-visible:outline-2 focus-visible:outline-teal-700"
+                  className="flex min-h-11 w-full items-center rounded-xl px-3 py-2 text-left text-sm font-medium text-monei-text transition hover:bg-monei-forest/60 hover:text-monei-lime focus-visible:outline-2 focus-visible:outline-monei-lime"
                 >
                   #{suggestion.name}
                 </button>
@@ -190,7 +190,7 @@ export function TagInput({
       </div>
 
       {displayedError ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-monei-expense">
           {displayedError}
         </p>
       ) : null}

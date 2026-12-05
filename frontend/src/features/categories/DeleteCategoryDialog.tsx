@@ -48,20 +48,20 @@ export function DeleteCategoryDialog({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/50 px-4 py-6"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-xs"
       role="presentation"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-category-dialog-title"
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+        className="monei-card-elevated w-full max-w-md p-6"
       >
-        <h2 id="delete-category-dialog-title" className="text-lg font-bold text-slate-900">
+        <h2 id="delete-category-dialog-title" className="text-lg font-bold text-monei-text">
           ¿Eliminar «{category.name}»?
         </h2>
 
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
+        <p className="mt-2 text-sm leading-relaxed text-monei-muted">
           {requiresReassignment
             ? `Esta categoría tiene ${affectedTransactions} ${
                 affectedTransactions === 1 ? 'movimiento asociado' : 'movimientos asociados'
@@ -83,7 +83,7 @@ export function DeleteCategoryDialog({
           <div className="mt-4 space-y-1.5">
             <label
               htmlFor="delete-category-reassign-select"
-              className="block text-sm font-medium text-slate-800"
+              className="block text-sm font-medium text-monei-text"
             >
               Categoría destino
             </label>
@@ -92,10 +92,14 @@ export function DeleteCategoryDialog({
               value={selectedTargetId}
               disabled={isSubmitting || replacementOptions.length === 0}
               onChange={(event) => setSelectedTargetId(event.target.value)}
-              className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-700 focus:outline-none disabled:bg-slate-100"
+              className="monei-input px-4 py-2.5 text-base"
             >
               {replacementOptions.map((option) => (
-                <option key={option.id} value={option.id}>
+                <option
+                  key={option.id}
+                  value={option.id}
+                  className="bg-monei-elevated text-monei-text"
+                >
                   {option.label}
                 </option>
               ))}
@@ -106,7 +110,7 @@ export function DeleteCategoryDialog({
         {error ? (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            className="mt-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/10 px-4 py-3 text-sm text-monei-expense"
           >
             {error}
           </div>
@@ -117,7 +121,7 @@ export function DeleteCategoryDialog({
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 sm:w-auto"
+            className="monei-btn-secondary w-full px-4 py-2.5 text-sm sm:w-auto"
           >
             Cancelar
           </button>
@@ -129,7 +133,7 @@ export function DeleteCategoryDialog({
               )
             }
             disabled={isSubmitting || (requiresReassignment && selectedTargetId === '')}
-            className="min-h-11 w-full rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60 sm:w-auto"
+            className="min-h-11 w-full rounded-2xl bg-monei-expense px-4 py-2.5 text-sm font-semibold text-monei-bg transition hover:bg-red-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-expense disabled:opacity-60 sm:w-auto"
           >
             {isSubmitting
               ? 'Eliminando…'

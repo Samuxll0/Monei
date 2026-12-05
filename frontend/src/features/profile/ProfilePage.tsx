@@ -15,6 +15,20 @@ import {
   type UpdateNameFormValues,
 } from './profileSchemas';
 
+function getProfileInitials(name?: string): string {
+  if (!name) {
+    return 'M';
+  }
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return 'M';
+  }
+  if (parts.length === 1) {
+    return (parts[0] ?? '').slice(0, 2).toUpperCase() || 'M';
+  }
+  return `${(parts[0] ?? '').charAt(0)}${(parts[1] ?? '').charAt(0)}`.toUpperCase() || 'M';
+}
+
 export function ProfilePage() {
   const { user, updateUser } = useAuth();
   const queryClient = useQueryClient();
@@ -92,19 +106,21 @@ export function ProfilePage() {
     }
   };
 
+  const initials = getProfileInitials(activeProfile?.name);
+
   return (
-    <main className="min-h-dvh bg-slate-50 text-slate-900">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-lg sm:py-10">
+    <main className="min-h-dvh bg-monei-bg text-monei-text">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-6 pb-28 sm:max-w-lg sm:pt-10">
         <header className="mb-6 flex items-start justify-between gap-3">
           <div className="space-y-1">
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+              className="inline-flex min-h-11 items-center text-xs font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
             >
               ← Volver al inicio
             </Link>
-            <h1 className="text-2xl font-bold text-slate-900">Mi perfil</h1>
-            <p className="text-sm text-slate-600">
+            <h1 className="text-2xl font-bold tracking-tight text-monei-text">Mi perfil</h1>
+            <p className="text-sm text-monei-muted">
               Actualiza tu nombre o cambia tu contraseña cuando lo necesites.
             </p>
           </div>
@@ -112,36 +128,77 @@ export function ProfilePage() {
         </header>
 
         {profileQuery.isLoading && !activeProfile ? (
-          <section
-            role="status"
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
-            <p className="text-base font-medium text-slate-800">Cargando tu perfil…</p>
+          <section role="status" className="monei-card space-y-3 p-5">
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 animate-pulse rounded-full bg-monei-lime"
+              />
+              <p className="text-base font-semibold text-monei-text">Cargando tu perfil…</p>
+            </div>
+            <div aria-hidden="true" className="h-2 w-2/3 animate-pulse rounded-full bg-monei-elevated" />
           </section>
         ) : profileQuery.isError && !activeProfile ? (
-          <section
-            role="alert"
-            className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
-          >
-            <p className="text-base font-semibold text-slate-900">No pudimos cargar tu perfil</p>
-            <p className="text-sm text-slate-600">Intenta de nuevo en un momento.</p>
+          <section role="alert" className="monei-card space-y-4 border-monei-expense/35 p-5">
+            <div className="space-y-1">
+              <p className="text-base font-semibold text-monei-text">
+                No pudimos cargar tu perfil
+              </p>
+              <p className="text-sm text-monei-muted">Intenta de nuevo en un momento.</p>
+            </div>
             <button
               type="button"
               onClick={() => void profileQuery.refetch()}
-              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800"
+              className="monei-btn-primary w-full px-4 py-3 text-base"
             >
               Reintentar
             </button>
           </section>
         ) : (
           <div className="space-y-6">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900">Datos personales</h2>
+            <section className="monei-card-forest p-6 text-center">
+              <div
+                aria-hidden="true"
+                className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-monei-bg/45 text-2xl font-bold text-monei-lime ring-2 ring-monei-lime/70"
+              >
+                {initials}
+              </div>
+              {activeProfile?.name ? (
+                <p className="mt-3 text-xl font-bold tracking-tight text-monei-text">
+                  {activeProfile.name}
+                </p>
+              ) : null}
+              {activeProfile?.email ? (
+                <p className="mt-0.5 text-sm text-monei-text/75">{activeProfile.email}</p>
+              ) : null}
+            </section>
+
+            <section className="monei-card p-5">
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-monei-border bg-monei-elevated text-monei-lime"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-5 w-5"
+                  >
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </span>
+                <h2 className="text-lg font-semibold text-monei-text">Datos personales</h2>
+              </div>
 
               {nameFeedback ? (
                 <div
                   role="status"
-                  className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                  className="mt-3 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm text-monei-income"
                 >
                   {nameFeedback}
                 </div>
@@ -150,7 +207,7 @@ export function ProfilePage() {
               {nameError ? (
                 <div
                   role="alert"
-                  className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                  className="mt-3 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
                 >
                   {nameError}
                 </div>
@@ -162,7 +219,10 @@ export function ProfilePage() {
                 className="mt-4 space-y-4"
               >
                 <div className="space-y-1.5">
-                  <label htmlFor="profile-email" className="block text-sm font-medium text-slate-800">
+                  <label
+                    htmlFor="profile-email"
+                    className="block text-sm font-medium text-monei-text"
+                  >
                     Correo electrónico
                   </label>
                   <input
@@ -171,27 +231,27 @@ export function ProfilePage() {
                     readOnly
                     aria-readonly="true"
                     value={activeProfile?.email ?? ''}
-                    className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-base text-slate-600 focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-monei-border bg-monei-bg/60 px-3.5 py-2.5 text-base text-monei-muted focus:outline-none"
                   />
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-monei-muted">
                     El correo no se puede cambiar en esta versión.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="profile-name" className="block text-sm font-medium text-slate-800">
+                  <label htmlFor="profile-name" className="block text-sm font-medium text-monei-text">
                     Nombre
                   </label>
                   <input
                     id="profile-name"
                     type="text"
                     autoComplete="name"
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                    className="monei-input px-3.5 py-2.5 text-base"
                     aria-invalid={nameForm.formState.errors.name ? 'true' : 'false'}
                     {...nameForm.register('name')}
                   />
                   {nameForm.formState.errors.name ? (
-                    <p role="alert" className="text-sm text-red-700">
+                    <p role="alert" className="text-sm text-monei-expense">
                       {nameForm.formState.errors.name.message}
                     </p>
                   ) : null}
@@ -200,23 +260,43 @@ export function ProfilePage() {
                 <button
                   type="submit"
                   disabled={nameForm.formState.isSubmitting}
-                  className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                  className="monei-btn-primary w-full px-4 py-3 text-base"
                 >
                   {nameForm.formState.isSubmitting ? 'Guardando…' : 'Guardar nombre'}
                 </button>
               </form>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900">Cambiar contraseña</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Al cambiarla, cerraremos las sesiones en otros dispositivos.
-              </p>
+            <section className="monei-card p-5">
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-monei-border bg-monei-elevated text-monei-lime"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-5 w-5"
+                  >
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  </svg>
+                </span>
+                <div>
+                  <h2 className="text-lg font-semibold text-monei-text">Cambiar contraseña</h2>
+                  <p className="mt-1 text-sm text-monei-muted">
+                    Al cambiarla, cerraremos las sesiones en otros dispositivos.
+                  </p>
+                </div>
+              </div>
 
               {passwordFeedback ? (
                 <div
                   role="status"
-                  className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                  className="mt-3 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm text-monei-income"
                 >
                   {passwordFeedback}
                 </div>
@@ -225,7 +305,7 @@ export function ProfilePage() {
               {passwordError ? (
                 <div
                   role="alert"
-                  className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                  className="mt-3 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
                 >
                   {passwordError}
                 </div>
@@ -239,7 +319,7 @@ export function ProfilePage() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="currentPassword"
-                    className="block text-sm font-medium text-slate-800"
+                    className="block text-sm font-medium text-monei-text"
                   >
                     Contraseña actual
                   </label>
@@ -247,32 +327,32 @@ export function ProfilePage() {
                     id="currentPassword"
                     type="password"
                     autoComplete="current-password"
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                    className="monei-input px-3.5 py-2.5 text-base"
                     aria-invalid={passwordForm.formState.errors.currentPassword ? 'true' : 'false'}
                     {...passwordForm.register('currentPassword')}
                   />
                   {passwordForm.formState.errors.currentPassword ? (
-                    <p role="alert" className="text-sm text-red-700">
+                    <p role="alert" className="text-sm text-monei-expense">
                       {passwordForm.formState.errors.currentPassword.message}
                     </p>
                   ) : null}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="newPassword" className="block text-sm font-medium text-slate-800">
+                  <label htmlFor="newPassword" className="block text-sm font-medium text-monei-text">
                     Nueva contraseña
                   </label>
                   <input
                     id="newPassword"
                     type="password"
                     autoComplete="new-password"
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                    className="monei-input px-3.5 py-2.5 text-base"
                     placeholder="Mínimo 8 caracteres"
                     aria-invalid={passwordForm.formState.errors.newPassword ? 'true' : 'false'}
                     {...passwordForm.register('newPassword')}
                   />
                   {passwordForm.formState.errors.newPassword ? (
-                    <p role="alert" className="text-sm text-red-700">
+                    <p role="alert" className="text-sm text-monei-expense">
                       {passwordForm.formState.errors.newPassword.message}
                     </p>
                   ) : null}
@@ -281,7 +361,7 @@ export function ProfilePage() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="confirmNewPassword"
-                    className="block text-sm font-medium text-slate-800"
+                    className="block text-sm font-medium text-monei-text"
                   >
                     Confirmar nueva contraseña
                   </label>
@@ -289,7 +369,7 @@ export function ProfilePage() {
                     id="confirmNewPassword"
                     type="password"
                     autoComplete="new-password"
-                    className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+                    className="monei-input px-3.5 py-2.5 text-base"
                     placeholder="Repite tu nueva contraseña"
                     aria-invalid={
                       passwordForm.formState.errors.confirmNewPassword ? 'true' : 'false'
@@ -297,7 +377,7 @@ export function ProfilePage() {
                     {...passwordForm.register('confirmNewPassword')}
                   />
                   {passwordForm.formState.errors.confirmNewPassword ? (
-                    <p role="alert" className="text-sm text-red-700">
+                    <p role="alert" className="text-sm text-monei-expense">
                       {passwordForm.formState.errors.confirmNewPassword.message}
                     </p>
                   ) : null}
@@ -306,7 +386,7 @@ export function ProfilePage() {
                 <button
                   type="submit"
                   disabled={passwordForm.formState.isSubmitting}
-                  className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                  className="monei-btn-primary w-full px-4 py-3 text-base"
                 >
                   {passwordForm.formState.isSubmitting
                     ? 'Actualizando contraseña…'

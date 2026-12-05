@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { QuickAddFab } from '../transactions/QuickAddFab';
+import { BottomNav } from '../../shared/ui/BottomNav';
 import { useAuth } from './useAuth';
 
 interface RutaProtegidaProps {
@@ -13,15 +13,15 @@ export function RutaProtegida({ children }: RutaProtegidaProps) {
 
   if (isRestoring) {
     return (
-      <main className="min-h-dvh bg-slate-50 text-slate-900">
+      <main className="min-h-dvh bg-monei-bg text-monei-text">
         <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-6">
           <div
             role="status"
-            className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm"
+            className="monei-card p-6 text-center"
           >
-            <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Monei</p>
-            <p className="mt-2 text-base font-medium text-slate-800">Verificando tu sesión…</p>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="text-sm font-semibold uppercase tracking-wide text-monei-lime">Monei</p>
+            <p className="mt-2 text-base font-medium text-monei-text">Verificando tu sesión…</p>
+            <p className="mt-1 text-sm text-monei-muted">
               Comprobando tus credenciales antes de abrir tus datos.
             </p>
           </div>
@@ -42,7 +42,7 @@ export function RutaProtegida({ children }: RutaProtegidaProps) {
   return (
     <>
       {children ?? <Outlet />}
-      {hideQuickAddFab ? null : <QuickAddFab />}
+      {hideQuickAddFab ? null : <BottomNav />}
     </>
   );
 }

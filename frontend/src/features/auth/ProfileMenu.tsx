@@ -2,6 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useOptionalAuth } from './useAuth';
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return 'M';
+  }
+  if (parts.length === 1) {
+    return parts[0]!.slice(0, 2).toUpperCase();
+  }
+  return `${parts[0]!.charAt(0)}${parts[1]!.charAt(0)}`.toUpperCase();
+}
+
 export function ProfileMenu() {
   const auth = useOptionalAuth();
   const navigate = useNavigate();
@@ -51,6 +62,8 @@ export function ProfileMenu() {
     }
   };
 
+  const initials = getInitials(user.name);
+
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -59,10 +72,16 @@ export function ProfileMenu() {
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label="Menú de perfil"
-        className="inline-flex min-h-11 max-w-44 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        className="inline-flex min-h-11 max-w-48 items-center gap-2 rounded-full border border-white/10 bg-monei-surface px-2.5 py-1.5 text-sm font-semibold text-monei-text transition hover:bg-monei-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
       >
+        <span
+          aria-hidden="true"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-monei-lime/45 bg-monei-forest text-xs font-bold text-monei-lime"
+        >
+          {initials}
+        </span>
         <span className="truncate">{user.name}</span>
-        <span aria-hidden="true" className="text-xs text-slate-500">
+        <span aria-hidden="true" className="pr-1 text-[10px] text-monei-muted">
           {isOpen ? '▲' : '▼'}
         </span>
       </button>
@@ -71,11 +90,19 @@ export function ProfileMenu() {
         <div
           role="menu"
           aria-label="Opciones de cuenta"
-          className="absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-lg"
+          className="monei-card-elevated absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] p-3"
         >
-          <div className="border-b border-slate-100 px-2 pb-3">
-            <p className="text-sm font-semibold text-slate-900">{user.name}</p>
-            <p className="break-all text-xs text-slate-600">{user.email}</p>
+          <div className="flex items-center gap-3 border-b border-white/8 px-2 pb-3">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-monei-lime/45 bg-monei-forest text-sm font-bold text-monei-lime"
+            >
+              {initials}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-monei-text">{user.name}</p>
+              <p className="break-all text-xs text-monei-muted">{user.email}</p>
+            </div>
           </div>
 
           <div className="space-y-1 pt-2">
@@ -83,34 +110,87 @@ export function ProfileMenu() {
               to="/cuentas"
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="flex min-h-11 w-full items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
             >
-              Mis cuentas
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 text-monei-lime"
+              >
+                <rect width="20" height="14" x="2" y="5" rx="2" />
+                <path d="M2 10h20" />
+              </svg>
+              <span>Mis cuentas</span>
             </Link>
             <Link
               to="/categorias"
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="flex min-h-11 w-full items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
             >
-              Categorías
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 text-monei-lime"
+              >
+                <path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z" />
+                <path d="M7 7h.01" />
+              </svg>
+              <span>Categorías</span>
             </Link>
             <Link
               to="/perfil"
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="flex min-h-11 w-full items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
             >
-              Mi perfil
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4 text-monei-lime"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20a8 8 0 0 1 16 0" />
+              </svg>
+              <span>Mi perfil</span>
             </Link>
             <button
               type="button"
               role="menuitem"
               onClick={() => void handleLogout()}
               disabled={isLoggingOut}
-              className="min-h-11 w-full rounded-xl bg-red-50 px-4 py-2.5 text-left text-sm font-semibold text-red-700 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              className="monei-btn-danger min-h-11 w-full justify-start gap-2.5 px-3.5 py-2.5 text-left text-sm"
             >
-              {isLoggingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4"
+              >
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" x2="9" y1="12" y2="12" />
+              </svg>
+              <span>{isLoggingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}</span>
             </button>
           </div>
         </div>

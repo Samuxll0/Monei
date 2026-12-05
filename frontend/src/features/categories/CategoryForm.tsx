@@ -140,12 +140,12 @@ export function CategoryForm({
   return (
     <section
       aria-label={regionLabel}
-      className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="mb-5 monei-card-elevated p-5"
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          <p className="text-sm text-slate-600">
+          <h2 className="text-lg font-semibold text-monei-text">{title}</h2>
+          <p className="text-sm text-monei-muted">
             {isEdit
               ? 'Actualiza nombre, color o ícono sin alterar tus movimientos.'
               : isSubcategory
@@ -156,25 +156,25 @@ export function CategoryForm({
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          className="inline-flex min-h-11 items-center justify-center rounded-2xl px-3.5 text-sm font-semibold text-monei-muted transition hover:bg-white/5 hover:text-monei-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
         >
           Cancelar
         </button>
       </div>
 
-      <div className="mb-4 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5">
+      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-monei-border bg-monei-surface px-3.5 py-3">
         <span
           data-testid="category-preview-badge"
           style={{ backgroundColor: selectedColor }}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ring-2 ring-white/10"
         >
           <CategoryIcon icon={selectedIcon} className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-slate-900">
+          <p className="truncate text-sm font-semibold text-monei-text">
             {watchedName.trim() || 'Vista previa'}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-monei-muted">
             {selectedType === 'EXPENSE' ? 'Gasto' : 'Ingreso'}
             {isSubcategory ? ` · Subcategoría de ${parentCategory.name}` : ''}
           </p>
@@ -184,7 +184,7 @@ export function CategoryForm({
       {serverError ? (
         <div
           role="alert"
-          className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="mb-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
         >
           {serverError}
         </div>
@@ -197,7 +197,7 @@ export function CategoryForm({
         className="space-y-5"
       >
         <div className="space-y-1.5">
-          <label htmlFor="category-name" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="category-name" className="block text-sm font-medium text-monei-text">
             {isSubcategory || (isEdit && editingCategory.parentId !== null)
               ? 'Nombre de la subcategoría'
               : 'Nombre de la categoría'}
@@ -209,12 +209,12 @@ export function CategoryForm({
             placeholder={
               isSubcategory ? 'Ej. Mercado, Restaurantes' : 'Ej. Café, Gimnasio, Freelance'
             }
-            className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+            className="monei-input px-3.5 py-2.5 text-base"
             aria-invalid={errors.name ? 'true' : 'false'}
             {...register('name')}
           />
           {errors.name ? (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-monei-expense">
               {errors.name.message}
             </p>
           ) : null}
@@ -222,7 +222,7 @@ export function CategoryForm({
 
         {!hideTypeSelector ? (
           <fieldset className="space-y-2">
-            <legend className="block text-sm font-medium text-slate-800">Tipo de categoría</legend>
+            <legend className="block text-sm font-medium text-monei-text">Tipo de categoría</legend>
             <div className="grid grid-cols-2 gap-3">
               {CATEGORY_TYPE_OPTIONS.map((option) => {
                 const isSelected = selectedType === option.value;
@@ -237,10 +237,10 @@ export function CategoryForm({
                         shouldDirty: true,
                       })
                     }
-                    className={`min-h-11 rounded-xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                    className={`min-h-11 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
                       isSelected
-                        ? 'border-teal-700 bg-teal-50 text-teal-900 shadow-xs'
-                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        ? 'border-monei-lime bg-monei-lime/15 text-monei-lime'
+                        : 'border-monei-border bg-monei-surface text-monei-muted hover:border-monei-border-strong hover:text-monei-text'
                     }`}
                   >
                     {option.label}
@@ -249,7 +249,7 @@ export function CategoryForm({
               })}
             </div>
             {errors.type ? (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="text-sm text-monei-expense">
                 {errors.type.message}
               </p>
             ) : null}
@@ -257,7 +257,7 @@ export function CategoryForm({
         ) : null}
 
         <fieldset className="space-y-2">
-          <legend className="block text-sm font-medium text-slate-800">Color</legend>
+          <legend className="block text-sm font-medium text-monei-text">Color</legend>
           <div className="grid grid-cols-6 gap-2.5">
             {CATEGORY_COLORS.map((colorOption) => {
               const isSelected = selectedColor === colorOption.value;
@@ -274,10 +274,10 @@ export function CategoryForm({
                       shouldDirty: true,
                     })
                   }
-                  className={`flex h-11 w-full items-center justify-center rounded-xl text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                  className={`flex h-11 w-full items-center justify-center rounded-2xl text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
                     isSelected
-                      ? 'ring-2 ring-slate-900 ring-offset-2'
-                      : 'opacity-90 hover:opacity-100'
+                      ? 'ring-2 ring-monei-lime ring-offset-2 ring-offset-monei-elevated'
+                      : 'opacity-85 hover:opacity-100'
                   }`}
                 >
                   {isSelected ? (
@@ -299,14 +299,14 @@ export function CategoryForm({
             })}
           </div>
           {errors.color ? (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-monei-expense">
               {errors.color.message}
             </p>
           ) : null}
         </fieldset>
 
         <fieldset className="space-y-2">
-          <legend className="block text-sm font-medium text-slate-800">Ícono</legend>
+          <legend className="block text-sm font-medium text-monei-text">Ícono</legend>
           <div className="grid grid-cols-4 gap-2.5">
             {CATEGORY_ICONS.map((iconOption) => {
               const isSelected = selectedIcon === iconOption.value;
@@ -322,10 +322,10 @@ export function CategoryForm({
                       shouldDirty: true,
                     })
                   }
-                  className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border p-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+                  className={`flex min-h-11 flex-col items-center justify-center gap-1 rounded-2xl border p-2 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
                     isSelected
-                      ? 'border-teal-700 bg-teal-50 text-teal-900 shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                      ? 'border-monei-lime bg-monei-lime/15 text-monei-lime'
+                      : 'border-monei-border bg-monei-surface text-monei-muted hover:border-monei-border-strong hover:bg-monei-elevated hover:text-monei-text'
                   }`}
                 >
                   <CategoryIcon icon={iconOption.value} className="h-5 w-5" />
@@ -334,7 +334,7 @@ export function CategoryForm({
             })}
           </div>
           {errors.icon ? (
-            <p role="alert" className="text-sm text-red-700">
+            <p role="alert" className="text-sm text-monei-expense">
               {errors.icon.message}
             </p>
           ) : null}
@@ -343,7 +343,7 @@ export function CategoryForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+          className="monei-btn-primary w-full px-4 py-3 text-base"
         >
           {isSubmitting
             ? 'Guardando…'

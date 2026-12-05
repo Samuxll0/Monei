@@ -20,6 +20,12 @@ import {
   type UpdateAccountPayload,
 } from './accountsApi';
 
+const ACCOUNT_CARD_VARIANTS = [
+  { cardClass: 'monei-card-lime', isLime: true },
+  { cardClass: 'monei-card-forest', isLime: false },
+  { cardClass: 'monei-card-navy', isLime: false },
+] as const;
+
 export function AccountsPage() {
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -187,26 +193,26 @@ export function AccountsPage() {
   const isFormOpen = isCreateOpen || editingAccount !== null;
 
   return (
-    <main className="min-h-dvh bg-slate-50 text-slate-900">
-      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-lg sm:py-10">
+    <main className="min-h-dvh bg-monei-bg text-monei-text">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-6 pb-28 sm:max-w-lg sm:pt-10">
         <header className="mb-6 flex items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-4">
               <Link
                 to="/"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+                className="inline-flex min-h-11 items-center text-xs font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
               >
                 ← Volver al inicio
               </Link>
               <Link
                 to="/movimientos"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-teal-700 hover:underline"
+                className="inline-flex min-h-11 items-center text-xs font-semibold text-monei-lime transition hover:text-monei-lime-hover hover:underline"
               >
                 Movimientos →
               </Link>
             </div>
-            <h1 className="text-2xl font-bold text-slate-900">Mis cuentas</h1>
-            <p className="text-sm text-slate-600">
+            <h1 className="text-2xl font-bold tracking-tight text-monei-text">Mis cuentas</h1>
+            <p className="text-sm text-monei-muted">
               Organiza tu efectivo, bancos, billeteras digitales y tarjetas.
             </p>
           </div>
@@ -214,34 +220,35 @@ export function AccountsPage() {
         </header>
 
         {accountsQuery.isLoading ? (
-          <section
-            role="status"
-            aria-live="polite"
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
-            <p className="text-base font-medium text-slate-800">Cargando tus cuentas…</p>
-            <p className="mt-1 text-sm text-slate-500">
+          <section role="status" aria-live="polite" className="monei-card space-y-3 p-5">
+            <div className="flex items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 animate-pulse rounded-full bg-monei-lime"
+              />
+              <p className="text-base font-semibold text-monei-text">Cargando tus cuentas…</p>
+            </div>
+            <p className="text-sm text-monei-muted">
               Estamos consultando tus saldos actualizados.
             </p>
+            <div aria-hidden="true" className="space-y-2 pt-1">
+              <div className="h-3 w-3/4 animate-pulse rounded-full bg-monei-elevated" />
+              <div className="h-3 w-1/2 animate-pulse rounded-full bg-monei-elevated" />
+            </div>
           </section>
         ) : accountsQuery.isError ? (
-          <section
-            role="alert"
-            className="space-y-4 rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
-          >
+          <section role="alert" className="monei-card space-y-4 border-monei-expense/35 p-5">
             <div className="space-y-1">
-              <p className="text-base font-semibold text-slate-900">
+              <p className="text-base font-semibold text-monei-text">
                 No pudimos cargar tus cuentas
               </p>
-              <p className="text-sm text-slate-600">
-                Revisa tu conexión e intenta de nuevo.
-              </p>
+              <p className="text-sm text-monei-muted">Revisa tu conexión e intenta de nuevo.</p>
             </div>
             <button
               type="button"
               onClick={() => void accountsQuery.refetch()}
               disabled={accountsQuery.isFetching}
-              className="min-h-11 w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+              className="monei-btn-primary w-full px-4 py-3 text-base"
             >
               {accountsQuery.isFetching ? 'Reintentando…' : 'Reintentar'}
             </button>
@@ -251,35 +258,35 @@ export function AccountsPage() {
             {summary ? (
               <section
                 aria-label="Saldo total"
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="monei-card relative overflow-hidden bg-gradient-to-br from-monei-forest/45 via-monei-surface to-monei-surface p-6"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-slate-600">Saldo total</p>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                  <p className="text-sm font-medium text-monei-muted">Saldo total</p>
+                  <span className="rounded-full border border-monei-border-strong bg-monei-elevated px-3 py-1 text-xs font-semibold text-monei-lime">
                     {summary.currency}
                   </span>
                 </div>
-                <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
                   <MoneyText
                     as="p"
                     amount={summary.totalBalance}
                     currency={summary.currency}
                     type="BALANCE"
-                    className="text-3xl font-bold tracking-tight"
+                    className="text-4xl font-bold tracking-tight"
                   />
                   {isTotalNegative ? (
-                    <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800">
+                    <span className="inline-flex items-center rounded-full border border-monei-expense/35 bg-monei-expense/15 px-2.5 py-0.5 text-xs font-semibold text-monei-expense">
                       Saldo negativo
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1.5 text-xs text-monei-muted">
                   Suma de tus cuentas activas en {summary.currency}.
                 </p>
                 {summary.hasMultipleCurrencies && summary.warning ? (
                   <p
                     role="note"
-                    className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                    className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/12 px-3.5 py-2.5 text-xs text-amber-200"
                   >
                     {summary.warning}
                   </p>
@@ -288,7 +295,7 @@ export function AccountsPage() {
             ) : null}
 
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-medium text-slate-600">
+              <p className="text-sm font-medium text-monei-muted">
                 {accounts.length === 0
                   ? 'Aún no tienes cuentas activas'
                   : `${accounts.length} ${accounts.length === 1 ? 'cuenta activa' : 'cuentas activas'}`}
@@ -297,7 +304,7 @@ export function AccountsPage() {
                 <button
                   type="button"
                   onClick={handleOpenCreateForm}
-                  className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                  className="monei-btn-primary px-4 py-2.5 text-sm"
                 >
                   Nueva cuenta
                 </button>
@@ -307,7 +314,7 @@ export function AccountsPage() {
             {feedbackBanner ? (
               <div
                 role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+                className="rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm text-monei-income"
               >
                 {feedbackBanner}
               </div>
@@ -338,17 +345,23 @@ export function AccountsPage() {
             ) : null}
 
             {accounts.length === 0 && !isFormOpen ? (
-              <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center shadow-xs">
-                <p className="text-base font-semibold text-slate-900">
+              <section className="rounded-[24px] border-2 border-dashed border-monei-border-strong bg-monei-surface/60 p-7 text-center">
+                <div
+                  aria-hidden="true"
+                  className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-monei-border-strong bg-monei-elevated text-xl font-semibold text-monei-lime"
+                >
+                  +
+                </div>
+                <p className="text-base font-semibold text-monei-text">
                   Crea tu primera cuenta para empezar
                 </p>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-sm text-monei-muted">
                   La primera cuenta que registres quedará marcada como predeterminada.
                 </p>
                 <button
                   type="button"
                   onClick={handleOpenCreateForm}
-                  className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                  className="monei-btn-primary mt-5 w-full px-4 py-3 text-base"
                 >
                   Crear primera cuenta
                 </button>
@@ -358,55 +371,101 @@ export function AccountsPage() {
             {accounts.length > 0 ? (
               <section aria-label="Listado de cuentas" className="space-y-3">
                 <ul className="space-y-3">
-                  {accounts.map((account) => {
+                  {accounts.map((account, index) => {
                     const isNegative = account.balance < 0;
+                    const variant =
+                      ACCOUNT_CARD_VARIANTS[index % ACCOUNT_CARD_VARIANTS.length] ??
+                      ACCOUNT_CARD_VARIANTS[0];
+                    const isLime = variant.isLime;
                     return (
-                      <li
-                        key={account.id}
-                        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-                      >
-                        <div className="flex items-center justify-between gap-3">
+                      <li key={account.id} className={`${variant.cardClass} p-5`}>
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                            <div
+                              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                                isLime
+                                  ? 'bg-[#0B0D0C]/12 text-[#0B0D0C]'
+                                  : 'bg-white/10 text-monei-lime'
+                              }`}
+                            >
                               <AccountTypeIcon type={account.type} className="h-6 w-6" />
                             </div>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <p className="truncate text-base font-semibold text-slate-900">
+                                <p
+                                  className={`truncate text-lg font-bold leading-snug ${
+                                    isLime ? 'text-[#0B0D0C]' : 'text-monei-text'
+                                  }`}
+                                >
                                   {account.name}
                                 </p>
                                 {account.isDefault ? (
-                                  <span className="inline-flex items-center rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-800">
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                      isLime
+                                        ? 'bg-[#0B0D0C]/14 text-[#0B0D0C]'
+                                        : 'border border-monei-lime/35 bg-monei-lime/18 text-monei-lime'
+                                    }`}
+                                  >
                                     Predeterminada
                                   </span>
                                 ) : null}
                               </div>
-                              <p className="text-xs text-slate-500">
+                              <p
+                                className={`text-xs ${
+                                  isLime ? 'text-[#0B0D0C]/75' : 'text-monei-text/75'
+                                }`}
+                              >
                                 {getAccountTypeLabel(account.type)} · {account.currency}
                               </p>
                             </div>
                           </div>
-                          <div className="shrink-0 text-right">
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
+                          <div>
+                            <p
+                              className={`text-[11px] font-medium uppercase tracking-wider ${
+                                isLime ? 'text-[#0B0D0C]/65' : 'text-monei-text/65'
+                              }`}
+                            >
+                              Saldo disponible
+                            </p>
                             <MoneyText
                               as="p"
                               amount={account.balance}
                               currency={account.currency}
                               type="BALANCE"
-                              className="text-base font-semibold"
+                              className="mt-0.5 text-2xl font-bold tracking-tight"
                             />
-                            {isNegative ? (
-                              <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-semibold text-red-800">
-                                Saldo negativo
-                              </span>
-                            ) : null}
                           </div>
+                          {isNegative ? (
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                isLime
+                                  ? 'bg-[#991B1B]/15 text-[#7F1D1D]'
+                                  : 'border border-monei-expense/35 bg-monei-expense/20 text-monei-expense'
+                              }`}
+                            >
+                              Saldo negativo
+                            </span>
+                          ) : null}
                         </div>
-                        <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-2.5">
+
+                        <div
+                          className={`mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 ${
+                            isLime ? 'border-[#0B0D0C]/12' : 'border-white/10'
+                          }`}
+                        >
                           <button
                             type="button"
                             aria-label={`Editar cuenta ${account.name}`}
                             onClick={() => handleOpenEditForm(account)}
-                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                            className={`inline-flex min-h-11 items-center justify-center rounded-2xl px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
+                              isLime
+                                ? 'bg-[#0B0D0C]/12 text-[#0B0D0C] hover:bg-[#0B0D0C]/20'
+                                : 'border border-white/15 bg-white/10 text-monei-text hover:bg-white/16'
+                            }`}
                           >
                             Editar
                           </button>
@@ -414,7 +473,11 @@ export function AccountsPage() {
                             type="button"
                             aria-label={`Eliminar cuenta ${account.name}`}
                             onClick={() => handleOpenDeleteDialog(account)}
-                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                            className={`inline-flex min-h-11 items-center justify-center rounded-2xl px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
+                              isLime
+                                ? 'border border-[#991B1B]/25 bg-[#991B1B]/12 text-[#7F1D1D] hover:bg-[#991B1B]/20'
+                                : 'border border-monei-expense/35 bg-monei-expense/15 text-monei-expense hover:bg-monei-expense/25'
+                            }`}
                           >
                             Eliminar
                           </button>
@@ -426,64 +489,61 @@ export function AccountsPage() {
               </section>
             ) : null}
 
-            <section
-              aria-label="Cuentas archivadas"
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-            >
+            <section aria-label="Cuentas archivadas" className="monei-card p-4">
               <button
                 type="button"
                 aria-expanded={isArchivedOpen}
                 onClick={handleToggleArchived}
-                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-1 text-left text-sm font-semibold text-slate-800 transition hover:text-teal-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-1 text-left text-sm font-semibold text-monei-text transition hover:text-monei-lime focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
               >
                 <span>Archivadas</span>
-                <span aria-hidden="true" className="text-xs text-slate-500">
+                <span aria-hidden="true" className="text-xs text-monei-muted">
                   {isArchivedOpen ? '▲' : '▼'}
                 </span>
               </button>
 
               {isArchivedOpen ? (
-                <div className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                <div className="mt-3 space-y-3 border-t border-monei-border pt-3">
                   {archivedError ? (
                     <div
                       role="alert"
-                      className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                      className="rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
                     >
                       {archivedError}
                     </div>
                   ) : null}
 
                   {archivedAccountsQuery.isLoading ? (
-                    <p role="status" className="text-sm text-slate-600">
+                    <p role="status" className="text-sm text-monei-muted">
                       Cargando cuentas archivadas…
                     </p>
                   ) : archivedAccountsQuery.isError ? (
                     <div role="alert" className="space-y-3">
-                      <p className="text-sm text-red-700">
+                      <p className="text-sm text-monei-expense">
                         No pudimos cargar tus cuentas archivadas.
                       </p>
                       <button
                         type="button"
                         onClick={() => void archivedAccountsQuery.refetch()}
-                        className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+                        className="monei-btn-secondary w-full px-4 py-2.5 text-sm"
                       >
                         Reintentar
                       </button>
                     </div>
                   ) : archivedAccounts.length === 0 ? (
-                    <p className="text-sm text-slate-500">No tienes cuentas archivadas.</p>
+                    <p className="text-sm text-monei-muted">No tienes cuentas archivadas.</p>
                   ) : (
                     <ul className="space-y-2.5">
                       {archivedAccounts.map((account) => (
                         <li
                           key={account.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
+                          className="flex items-center justify-between gap-3 rounded-2xl border border-monei-border bg-monei-elevated/70 p-3.5"
                         >
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900">
+                            <p className="truncate text-sm font-semibold text-monei-text">
                               {account.name}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-monei-muted">
                               {getAccountTypeLabel(account.type)} ·{' '}
                               <MoneyText
                                 amount={account.balance}
@@ -497,7 +557,7 @@ export function AccountsPage() {
                             aria-label={`Restaurar cuenta ${account.name}`}
                             disabled={unarchiveMutation.isPending}
                             onClick={() => handleUnarchive(account)}
-                            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-teal-700 bg-white px-3.5 py-2 text-sm font-semibold text-teal-700 transition hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+                            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-2xl border border-monei-lime/40 bg-monei-lime/10 px-3.5 py-2 text-sm font-semibold text-monei-lime transition hover:bg-monei-lime/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime disabled:opacity-60"
                           >
                             Restaurar
                           </button>
