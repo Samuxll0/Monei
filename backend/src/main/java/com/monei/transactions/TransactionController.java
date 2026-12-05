@@ -59,7 +59,8 @@ public class TransactionController {
             @RequestParam(name = "accountIds", required = false) List<Long> accountIds,
             @RequestParam(name = "type", required = false) TransactionType type,
             @RequestParam(name = "minAmount", required = false) String minAmount,
-            @RequestParam(name = "maxAmount", required = false) String maxAmount) {
+            @RequestParam(name = "maxAmount", required = false) String maxAmount,
+            @RequestParam(name = "q", required = false) String q) {
         Long userId = currentUserProvider.requireUserId();
         TransactionFilter filter = new TransactionFilter(
                 from,
@@ -68,7 +69,8 @@ public class TransactionController {
                 accountIds,
                 type,
                 parseOptionalAmount(minAmount, "minAmount"),
-                parseOptionalAmount(maxAmount, "maxAmount"));
+                parseOptionalAmount(maxAmount, "maxAmount"),
+                q);
         return ResponseEntity.ok(transactionService.listTransactions(userId, page, size, filter));
     }
 

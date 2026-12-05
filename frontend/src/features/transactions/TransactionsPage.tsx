@@ -27,6 +27,7 @@ import {
   getFirstFilterErrorMessage,
   hasActiveFilters,
   hasFilterValidationErrors,
+  MAX_SEARCH_QUERY_LENGTH,
   parseFiltersFromSearchParams,
   serializeFiltersToSearchParams,
   type TransactionFilters,
@@ -114,6 +115,30 @@ export function TransactionsPage() {
     () => parseFiltersFromSearchParams(searchParams),
     [searchParams],
   );
+  const [searchInput, setSearchInput] = useState(filters.q ?? '');
+
+  useEffect(() => {
+    setSearchInput(filters.q ?? '');
+  }, [filters.q]);
+
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    const currentQ = (searchParams.get('q') ?? '').trim();
+    if (trimmed === currentQ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSearchParams((prev) => {
+        const parsed = parseFiltersFromSearchParams(prev);
+        return serializeFiltersToSearchParams({
+          ...parsed,
+          q: trimmed.length > 0 ? trimmed : undefined,
+        });
+      });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, searchParams, setSearchParams]);
+
   const serializedFilterKey = useMemo(
     () => serializeFiltersToSearchParams(filters).toString(),
     [filters],
@@ -220,7 +245,19 @@ export function TransactionsPage() {
     setSearchParams(nextParams);
   };
 
+  const handleClearSearch = () => {
+    setSearchInput('');
+    setSearchParams((prev) => {
+      const parsed = parseFiltersFromSearchParams(prev);
+      return serializeFiltersToSearchParams({
+        ...parsed,
+        q: undefined,
+      });
+    });
+  };
+
   const clearAllFilters = () => {
+    setSearchInput('');
     setSearchParams(new URLSearchParams());
     setIsFiltersOpen(false);
   };
@@ -365,6 +402,44 @@ export function TransactionsPage() {
             </button>
           </div>
         ) : null}
+
+        <div className="mb-3">
+          <div className="relative flex items-center">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="pointer-events-none absolute left-3.5 h-4 w-4 text-monei-muted"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              id="transactions-search"
+              type="search"
+              maxLength={MAX_SEARCH_QUERY_LENGTH}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              aria-label="Buscar movimientos por nota o etiquetas"
+              placeholder="Buscar por nota o etiqueta…"
+              className="monei-input py-2.5 pl-10 pr-12 text-sm sm:text-base"
+            />
+            {searchInput.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label="Borrar búsqueda"
+                className="absolute right-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-lg text-monei-muted transition hover:bg-white/5 hover:text-monei-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+              >
+                ×
+              </button>
+            ) : null}
+          </div>
+        </div>
 
         <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           <Link
@@ -540,6 +615,22 @@ export function TransactionsPage() {
                     className="monei-btn-primary w-full px-4 py-3 text-base"
                   >
                     Limpiar filtros
+                  </button>
+                </section>
+              ) : filters.q ? (
+                <section className="monei-card space-y-4 p-6 text-center">
+                  <h2 className="text-lg font-semibold text-monei-text">
+                    No encontramos movimientos para «{filters.q}»
+                  </h2>
+                  <p className="text-sm text-monei-muted">
+                    Prueba con otras palabras o revisa la búsqueda.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleClearSearch}
+                    className="monei-btn-primary w-full px-4 py-3 text-base"
+                  >
+                    Ver todos los movimientos
                   </button>
                 </section>
               ) : (
@@ -750,7 +841,7 @@ export function TransactionsPage() {
             incomeCategoriesQuery.isLoading
           }
           onApply={(nextFilters) => {
-            updateFiltersInUrl(nextFilters);
+            updateFiltersInUrl({ ...nextFilters, q: filters.q });
             setIsFiltersOpen(false);
           }}
           onClear={clearAllFilters}

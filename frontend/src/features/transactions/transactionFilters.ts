@@ -8,6 +8,7 @@ export interface TransactionFilters {
   type?: TransactionType;
   minAmount?: string;
   maxAmount?: string;
+  q?: string;
 }
 
 export interface TransactionFilterErrors {
@@ -15,12 +16,15 @@ export interface TransactionFilterErrors {
   minAmount?: string;
   maxAmount?: string;
   amountRange?: string;
+  q?: string;
 }
 
 export const EMPTY_TRANSACTION_FILTERS: TransactionFilters = {
   categoryIds: [],
   accountIds: [],
 };
+
+export const MAX_SEARCH_QUERY_LENGTH = 100;
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const STRICT_FILTER_AMOUNT_PATTERN = /^\d+(?:\.\d{1,2})?$/;
@@ -75,6 +79,7 @@ export function parseFiltersFromSearchParams(
     type: parseOptionalType(searchParams),
     minAmount: parseOptionalString(searchParams, 'minAmount'),
     maxAmount: parseOptionalString(searchParams, 'maxAmount'),
+    q: parseOptionalString(searchParams, 'q'),
   };
 }
 
@@ -104,6 +109,9 @@ export function serializeFiltersToSearchParams(
   }
   if (filters.maxAmount?.trim()) {
     params.set('maxAmount', filters.maxAmount.trim());
+  }
+  if (filters.q?.trim()) {
+    params.set('q', filters.q.trim());
   }
   return params;
 }
@@ -171,17 +179,28 @@ export function validateTransactionFilters(
     errors.amountRange = 'El monto mínimo no puede ser mayor que el monto máximo.';
   }
 
+  if (filters.q && filters.q.trim().length > MAX_SEARCH_QUERY_LENGTH) {
+    errors.q = 'La búsqueda no puede superar los 100 caracteres.';
+  }
+
   return errors;
 }
 
 export function hasFilterValidationErrors(errors: TransactionFilterErrors): boolean {
   return Boolean(
-    errors.dateRange || errors.minAmount || errors.maxAmount || errors.amountRange,
+    errors.dateRange || errors.minAmount || errors.maxAmount || errors.amountRange || errors.q,
   );
 }
 
 export function getFirstFilterErrorMessage(errors: TransactionFilterErrors): string | null {
-  return errors.dateRange ?? errors.minAmount ?? errors.maxAmount ?? errors.amountRange ?? null;
+  return (
+    errors.dateRange ??
+    errors.minAmount ??
+    errors.maxAmount ??
+    errors.amountRange ??
+    errors.q ??
+    null
+  );
 }
 
 export function hasActiveFilters(filters: TransactionFilters): boolean {

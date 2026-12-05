@@ -43,6 +43,7 @@ public class TransactionService {
     private static final ZoneId APP_ZONE = ZoneId.of("America/Bogota");
     private static final LocalDate MIN_OCCURRED_ON = LocalDate.of(2000, 1, 1);
     private static final int MAX_NOTE_LENGTH = 255;
+    private static final int MAX_SEARCH_QUERY_LENGTH = 100;
     private static final int MAX_PAGE_SIZE = 100;
     private static final Sort LIST_SORT = Sort.by(
             Sort.Order.desc("occurredOn"),
@@ -330,7 +331,8 @@ public class TransactionService {
         }
 
         TransactionFilter safeFilter = filter == null ? TransactionFilter.EMPTY : filter;
-        validateFilter(safeFilter);
+        String normalizedSearchQuery = normalizeSearchQuery(safeFilter.q());
+        validateFilter(safeFilter, normalizedSearchQuery);
 
         List<Long> cleanCategoryIds = sanitizeIds(safeFilter.categoryIds());
         List<Long> cleanAccountIds = sanitizeIds(safeFilter.accountIds());
@@ -347,7 +349,8 @@ public class TransactionService {
                 cleanAccountIds,
                 safeFilter.type(),
                 safeFilter.minAmount(),
-                safeFilter.maxAmount());
+                safeFilter.maxAmount(),
+                normalizedSearchQuery);
 
         Specification<Transaction> spec = TransactionSpecifications.build(
                 userId, normalizedFilter, expandedCategoryIds, categoryFilterRequested);
@@ -386,7 +389,14 @@ public class TransactionService {
                 totals);
     }
 
-    private void validateFilter(TransactionFilter filter) {
+    private void validateFilter(TransactionFilter filter, String normalizedSearchQuery) {
+        if (normalizedSearchQuery != null && normalizedSearchQuery.length() > MAX_SEARCH_QUERY_LENGTH) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "VALIDATION_ERROR",
+                    "La búsqueda no puede superar los 100 caracteres.",
+                    List.of("q: La búsqueda no puede superar los 100 caracteres."));
+        }
         if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -405,6 +415,13 @@ public class TransactionService {
                     "El monto mínimo no puede ser mayor que el monto máximo.",
                     List.of("minAmount: El monto mínimo no puede ser mayor que el monto máximo."));
         }
+    }
+
+    private String normalizeSearchQuery(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        return raw.trim();
     }
 
     private void validateOptionalFilterAmount(BigDecimal amount, String fieldName) {

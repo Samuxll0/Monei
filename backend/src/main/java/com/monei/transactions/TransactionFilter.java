@@ -14,8 +14,9 @@ public record TransactionFilter(
         List<Long> accountIds,
         TransactionType type,
         BigDecimal minAmount,
-        BigDecimal maxAmount) {
+        BigDecimal maxAmount,
+        String q) {
 
     public static final TransactionFilter EMPTY =
-            new TransactionFilter(null, null, List.of(), List.of(), null, null, null);
+            new TransactionFilter(null, null, List.of(), List.of(), null, null, null, null);
 }
