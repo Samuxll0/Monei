@@ -14,6 +14,7 @@ import {
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { CATEGORIES_QUERY_KEY, listCategories } from '../categories/categoriesApi';
 import { CategorySelector } from '../categories/CategorySelector';
+import { STATS_QUERY_KEY } from '../stats/statsApi';
 import { TagInput } from '../tags/TagInput';
 import { TAGS_QUERY_KEY } from '../tags/tagsApi';
 import {
@@ -214,6 +215,7 @@ export function NewTransactionPage() {
         queryClient.invalidateQueries({ queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: TAGS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY }),
       ]);
       const toastMessage = isEditMode
         ? 'Movimiento actualizado correctamente.'
@@ -242,6 +244,7 @@ export function NewTransactionPage() {
         queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY }),
       ]);
       navigate(returnTo, {
         replace: true,

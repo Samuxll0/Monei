@@ -1,0 +1,85 @@
+import { apiFetch } from '../../shared/api/httpClient';
+import { type CurrencyCode } from '../accounts/accountsApi';
+
+export const STATS_QUERY_KEY = ['stats'] as const;
+
+export interface MonthlySummaryResponse {
+  periodStart: string;
+  periodEnd: string;
+  income: number;
+  expense: number;
+  balance: number;
+  currency: CurrencyCode;
+}
+
+function parseYearMonth(yearMonth: string): { year: number; month: number } {
+  const match = /^(\d{4})-(\d{2})$/.exec(yearMonth.trim());
+  if (!match) {
+    return { year: 2026, month: 1 };
+  }
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+  };
+}
+
+export function getCurrentBogotaMonth(referenceDate: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(referenceDate);
+
+  const year = parts.find((part) => part.type === 'year')?.value ?? '2026';
+  const month = parts.find((part) => part.type === 'month')?.value ?? '01';
+  return `${year}-${month}`;
+}
+
+export function shiftYearMonth(yearMonth: string, deltaMonths: number): string {
+  const { year, month } = parseYearMonth(yearMonth);
+  const shifted = new Date(Date.UTC(year, month - 1 + deltaMonths, 1));
+  const targetYear = shifted.getUTCFullYear();
+  const targetMonth = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  return `${targetYear}-${targetMonth}`;
+}
+
+export function compareYearMonths(first: string, second: string): number {
+  if (first < second) {
+    return -1;
+  }
+  if (first > second) {
+    return 1;
+  }
+  return 0;
+}
+
+export function formatMonthLabel(yearMonth: string): string {
+  const { year, month } = parseYearMonth(yearMonth);
+  const utcMidMonth = new Date(Date.UTC(year, month - 1, 15));
+  const formatted = new Intl.DateTimeFormat('es-CO', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(utcMidMonth);
+
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+function formatIsoToShort(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) {
+    return isoDate;
+  }
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function formatPeriodRange(periodStart: string, periodEnd: string): string {
+  return `${formatIsoToShort(periodStart)} – ${formatIsoToShort(periodEnd)}`;
+}
+
+export async function getMonthlySummary(month?: string): Promise<MonthlySummaryResponse> {
+  const path = month
+    ? `/api/v1/stats/summary?month=${encodeURIComponent(month)}`
+    : '/api/v1/stats/summary';
+  return apiFetch<MonthlySummaryResponse>(path);
+}

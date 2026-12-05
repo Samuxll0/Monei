@@ -1,0 +1,230 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HomeSummaryPage } from './HomeSummaryPage';
+import { formatMonthLabel } from './statsApi';
+
+function renderHomeSummaryPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <HomeSummaryPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('HomeSummaryPage (HU-7.1)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-15T15:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('muestra estado de carga, resumen del mes actual y deshabilita mes siguiente', async () => {
+    let resolveFetch!: (value: Response) => void;
+    const pendingFetch = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingFetch);
+
+    renderHomeSummaryPage();
+
+    expect(screen.getByText('Cargando resumen del mes…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled();
+
+    resolveFetch(
+      new Response(
+        JSON.stringify({
+          periodStart: '2026-12-01',
+          periodEnd: '2026-12-31',
+          income: 350000,
+          expense: 120000,
+          balance: 230000,
+          currency: 'COP',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const balanceCard = await screen.findByLabelText('Balance del mes');
+    const incomeCard = screen.getByLabelText('Ingresos del mes');
+    const expenseCard = screen.getByLabelText('Gastos del mes');
+
+    expect(within(balanceCard).getByText('Balance positivo')).toBeInTheDocument();
+    expect(within(balanceCard).getByText(/230\.000/)).toBeInTheDocument();
+    expect(within(incomeCard).getByText(/\+.*350\.000/)).toBeInTheDocument();
+    expect(within(expenseCard).getByText(/-.*120\.000/)).toBeInTheDocument();
+    expect(screen.getByText(formatMonthLabel('2026-12'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled();
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/stats/summary?month=2026-12',
+      expect.objectContaining({ credentials: 'same-origin' }),
+    );
+
+    const listLink = screen.getByRole('link', { name: 'Ver movimientos de este mes' });
+    expect(listLink).toHaveAttribute('href', '/movimientos?from=2026-12-01&to=2026-12-31');
+  });
+
+  it('permite cambiar de mes con flechas y maneja cruce de año sin avanzar al futuro', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.setSystemTime(new Date('2026-01-10T15:00:00Z'));
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('month=2026-01')) {
+        return new Response(
+          JSON.stringify({
+            periodStart: '2026-01-01',
+            periodEnd: '2026-01-31',
+            income: 200000,
+            expense: 50000,
+            balance: 150000,
+            currency: 'COP',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.includes('month=2025-12')) {
+        return new Response(
+          JSON.stringify({
+            periodStart: '2025-12-01',
+            periodEnd: '2025-12-31',
+            income: 400000,
+            expense: 180000,
+            balance: 220000,
+            currency: 'COP',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderHomeSummaryPage();
+
+    expect(await screen.findByText(/150\.000/)).toBeInTheDocument();
+    expect(screen.getByText(formatMonthLabel('2026-01'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Mes anterior' }));
+
+    expect(await screen.findByText(/220\.000/)).toBeInTheDocument();
+    expect(screen.getByText(formatMonthLabel('2025-12'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Mes siguiente' }));
+
+    expect(await screen.findByText(/150\.000/)).toBeInTheDocument();
+    expect(screen.getByText(formatMonthLabel('2026-01'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mes siguiente' })).toBeDisabled();
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/stats/summary?month=2025-12',
+      expect.any(Object),
+    );
+  });
+
+  it('muestra ceros y aviso amigable cuando el mes no tiene movimientos', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          periodStart: '2026-12-01',
+          periodEnd: '2026-12-31',
+          income: 0,
+          expense: 0,
+          balance: 0,
+          currency: 'COP',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    renderHomeSummaryPage();
+
+    const balanceCard = await screen.findByLabelText('Balance del mes');
+    expect(within(balanceCard).getByText('Sin diferencia')).toBeInTheDocument();
+    expect(within(balanceCard).getByText(/0/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Aún no tienes ingresos ni gastos en este mes.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Registrar movimiento' })).toHaveAttribute(
+      'href',
+      '/movimientos/nuevo',
+    );
+  });
+
+  it('muestra balance negativo con tono visual e indicador textual', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          periodStart: '2026-12-01',
+          periodEnd: '2026-12-31',
+          income: 50000,
+          expense: 125000,
+          balance: -75000,
+          currency: 'COP',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    renderHomeSummaryPage();
+
+    const balanceCard = await screen.findByLabelText('Balance del mes');
+    expect(within(balanceCard).getByText('Balance negativo')).toBeInTheDocument();
+    const balanceAmount = within(balanceCard).getByText(/-.*75\.000/);
+    expect(balanceAmount).toHaveClass('monei-tone-expense');
+  });
+
+  it('muestra error en español cuando falla la API y permite reintentar', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ code: 'INTERNAL_ERROR', message: 'Error temporal del servidor.' }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            periodStart: '2026-12-01',
+            periodEnd: '2026-12-31',
+            income: 100000,
+            expense: 40000,
+            balance: 60000,
+            currency: 'COP',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    renderHomeSummaryPage();
+
+    expect(await screen.findByText('No pudimos cargar tu resumen')).toBeInTheDocument();
+    expect(screen.getByText('Error temporal del servidor.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Balance del mes')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/60\.000/)).toBeInTheDocument();
+  });
+});

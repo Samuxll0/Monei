@@ -1,0 +1,40 @@
+package com.monei.stats;
+
+import com.monei.auth.CurrentUserProvider;
+import com.monei.common.period.PeriodResolver;
+import com.monei.stats.dto.MonthlySummaryResponse;
+import java.time.YearMonth;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Endpoints privados para estadísticas y reportes del usuario autenticado.
+ */
+@RestController
+@RequestMapping("/api/v1/stats")
+public class StatsController {
+
+    private final StatsService statsService;
+    private final PeriodResolver periodResolver;
+    private final CurrentUserProvider currentUserProvider;
+
+    public StatsController(
+            StatsService statsService,
+            PeriodResolver periodResolver,
+            CurrentUserProvider currentUserProvider) {
+        this.statsService = statsService;
+        this.periodResolver = periodResolver;
+        this.currentUserProvider = currentUserProvider;
+    }
+
+    @GetMapping("/summary")
+    public ResponseEntity<MonthlySummaryResponse> getMonthlySummary(
+            @RequestParam(name = "month", required = false) String month) {
+        Long userId = currentUserProvider.requireUserId();
+        YearMonth parsedMonth = periodResolver.parseOptionalMonth(month);
+        return ResponseEntity.ok(statsService.getMonthlySummary(userId, parsedMonth));
+    }
+}

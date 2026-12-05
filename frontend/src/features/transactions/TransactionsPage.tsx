@@ -16,6 +16,7 @@ import {
   listCategories,
 } from '../categories/categoriesApi';
 import { CategoryIcon } from '../categories/CategoryIcon';
+import { STATS_QUERY_KEY } from '../stats/statsApi';
 import { DeleteTransactionDialog } from './DeleteTransactionDialog';
 import {
   deduplicateTransactionsById,
@@ -251,6 +252,7 @@ export function TransactionsPage() {
         queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY }),
         queryClient.invalidateQueries({ queryKey: CATEGORIES_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY }),
       ]);
     },
     onError: (error) => {

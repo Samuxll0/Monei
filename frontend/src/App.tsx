@@ -10,8 +10,8 @@ import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { AccountsPage } from './features/accounts/AccountsPage';
 import { CategoriesPage } from './features/categories/CategoriesPage';
-import { HealthStatusPage } from './features/health/HealthStatusPage';
 import { ProfilePage } from './features/profile/ProfilePage';
+import { HomeSummaryPage } from './features/stats/HomeSummaryPage';
 import { NewTransactionPage } from './features/transactions/NewTransactionPage';
 import { TransactionDetailPage } from './features/transactions/TransactionDetailPage';
 import { TransactionsPage } from './features/transactions/TransactionsPage';
@@ -25,7 +25,7 @@ export function App() {
         <BrowserRouter>
           <Routes>
             <Route element={<RutaProtegida />}>
-              <Route path="/" element={<HealthStatusPage />} />
+              <Route path="/" element={<HomeSummaryPage />} />
               <Route path="/cuentas" element={<AccountsPage />} />
               <Route path="/categorias" element={<CategoriesPage />} />
               <Route path="/movimientos" element={<TransactionsPage />} />
