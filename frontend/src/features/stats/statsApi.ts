@@ -12,6 +12,15 @@ export interface MonthlySummaryResponse {
   currency: CurrencyCode;
 }
 
+export interface ExpenseByCategoryItem {
+  categoryId: number | null;
+  categoryIds: number[];
+  name: string;
+  color: string;
+  amount: number;
+  percentage: number;
+}
+
 function parseYearMonth(yearMonth: string): { year: number; month: number } {
   const match = /^(\d{4})-(\d{2})$/.exec(yearMonth.trim());
   if (!match) {
@@ -82,4 +91,54 @@ export async function getMonthlySummary(month?: string): Promise<MonthlySummaryR
     ? `/api/v1/stats/summary?month=${encodeURIComponent(month)}`
     : '/api/v1/stats/summary';
   return apiFetch<MonthlySummaryResponse>(path);
+}
+
+export async function getExpensesByCategory(month?: string): Promise<ExpenseByCategoryItem[]> {
+  const path = month
+    ? `/api/v1/stats/expenses-by-category?month=${encodeURIComponent(month)}`
+    : '/api/v1/stats/expenses-by-category';
+  return apiFetch<ExpenseByCategoryItem[]>(path);
+}
+
+export function formatPercentage(percentage: number, locale = 'es-CO'): string {
+  const safe = Number.isFinite(percentage) ? percentage : 0;
+  const formatted = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(safe);
+  return `${formatted} %`;
+}
+
+export function buildCategoryTransactionsUrl(
+  item: ExpenseByCategoryItem,
+  periodStart: string,
+  periodEnd: string,
+): string {
+  const params = new URLSearchParams();
+  const ids =
+    item.categoryIds.length > 0
+      ? item.categoryIds
+      : item.categoryId !== null
+        ? [item.categoryId]
+        : [];
+  if (ids.length > 0) {
+    params.set('categoryIds', ids.join(','));
+  }
+  params.set('from', periodStart);
+  params.set('to', periodEnd);
+  return `/movimientos?${params.toString()}`;
+}
+
+export function getCalendarPeriodForMonth(yearMonth: string): {
+  periodStart: string;
+  periodEnd: string;
+} {
+  const { year, month } = parseYearMonth(yearMonth);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const mm = String(month).padStart(2, '0');
+  const dd = String(lastDay).padStart(2, '0');
+  return {
+    periodStart: `${year}-${mm}-01`,
+    periodEnd: `${year}-${mm}-${dd}`,
+  };
 }

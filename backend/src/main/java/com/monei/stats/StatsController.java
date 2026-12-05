@@ -2,8 +2,10 @@ package com.monei.stats;
 
 import com.monei.auth.CurrentUserProvider;
 import com.monei.common.period.PeriodResolver;
+import com.monei.stats.dto.ExpenseByCategoryItemResponse;
 import com.monei.stats.dto.MonthlySummaryResponse;
 import java.time.YearMonth;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,5 +38,13 @@ public class StatsController {
         Long userId = currentUserProvider.requireUserId();
         YearMonth parsedMonth = periodResolver.parseOptionalMonth(month);
         return ResponseEntity.ok(statsService.getMonthlySummary(userId, parsedMonth));
+    }
+
+    @GetMapping("/expenses-by-category")
+    public ResponseEntity<List<ExpenseByCategoryItemResponse>> getExpensesByCategory(
+            @RequestParam(name = "month", required = false) String month) {
+        Long userId = currentUserProvider.requireUserId();
+        YearMonth parsedMonth = periodResolver.parseOptionalMonth(month);
+        return ResponseEntity.ok(statsService.getExpensesByCategory(userId, parsedMonth));
     }
 }

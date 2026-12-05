@@ -25,12 +25,20 @@ function renderHomeSummaryPage() {
 }
 
 describe('HomeSummaryPage (HU-7.1)', () => {
+  const originalResizeObserver = globalThis.ResizeObserver;
+
   beforeEach(() => {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(new Date('2026-12-15T15:00:00Z'));
   });
 
   afterEach(() => {
+    globalThis.ResizeObserver = originalResizeObserver;
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -41,7 +49,16 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       resolveFetch = resolve;
     });
 
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValueOnce(pendingFetch);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/stats/expenses-by-category')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return pendingFetch;
+    });
 
     renderHomeSummaryPage();
 
@@ -88,6 +105,12 @@ describe('HomeSummaryPage (HU-7.1)', () => {
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/stats/expenses-by-category')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       if (url.includes('month=2026-01')) {
         return new Response(
           JSON.stringify({
@@ -141,8 +164,15 @@ describe('HomeSummaryPage (HU-7.1)', () => {
   });
 
   it('muestra ceros y aviso amigable cuando el mes no tiene movimientos', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/stats/expenses-by-category')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
         JSON.stringify({
           periodStart: '2026-12-01',
           periodEnd: '2026-12-31',
@@ -152,8 +182,8 @@ describe('HomeSummaryPage (HU-7.1)', () => {
           currency: 'COP',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    );
+      );
+    });
 
     renderHomeSummaryPage();
 
@@ -170,8 +200,15 @@ describe('HomeSummaryPage (HU-7.1)', () => {
   });
 
   it('muestra balance negativo con tono visual e indicador textual', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-      new Response(
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/stats/expenses-by-category')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
         JSON.stringify({
           periodStart: '2026-12-01',
           periodEnd: '2026-12-31',
@@ -181,8 +218,8 @@ describe('HomeSummaryPage (HU-7.1)', () => {
           currency: 'COP',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    );
+      );
+    });
 
     renderHomeSummaryPage();
 
@@ -194,26 +231,34 @@ describe('HomeSummaryPage (HU-7.1)', () => {
 
   it('muestra error en español cuando falla la API y permite reintentar', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(
-        new Response(
+    let summaryCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/stats/expenses-by-category')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      summaryCalls += 1;
+      if (summaryCalls === 1) {
+        return new Response(
           JSON.stringify({ code: 'INTERNAL_ERROR', message: 'Error temporal del servidor.' }),
           { status: 500, headers: { 'Content-Type': 'application/json' } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            periodStart: '2026-12-01',
-            periodEnd: '2026-12-31',
-            income: 100000,
-            expense: 40000,
-            balance: 60000,
-            currency: 'COP',
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
-        ),
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          periodStart: '2026-12-01',
+          periodEnd: '2026-12-31',
+          income: 100000,
+          expense: 40000,
+          balance: 60000,
+          currency: 'COP',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
+    });
 
     renderHomeSummaryPage();
 

@@ -4,10 +4,12 @@ import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
 import { ProfileMenu } from '../auth/ProfileMenu';
+import { ExpensesByCategorySection } from './ExpensesByCategorySection';
 import { MonthSelector } from './MonthSelector';
 import {
   compareYearMonths,
   formatPeriodRange,
+  getCalendarPeriodForMonth,
   getCurrentBogotaMonth,
   getMonthlySummary,
   shiftYearMonth,
@@ -45,6 +47,10 @@ export function HomeSummaryPage() {
   };
 
   const summary = summaryQuery.data;
+  const fallbackPeriod = getCalendarPeriodForMonth(selectedMonth);
+  const periodStart = summary?.periodStart ?? fallbackPeriod.periodStart;
+  const periodEnd = summary?.periodEnd ?? fallbackPeriod.periodEnd;
+  const currency = summary?.currency ?? 'COP';
   const isNegativeBalance = summary ? summary.balance < 0 : false;
   const isEmptyMonth = summary ? summary.income === 0 && summary.expense === 0 : false;
 
@@ -264,6 +270,13 @@ export function HomeSummaryPage() {
             )}
           </div>
         ) : null}
+
+        <ExpensesByCategorySection
+          month={selectedMonth}
+          periodStart={periodStart}
+          periodEnd={periodEnd}
+          currency={currency}
+        />
       </div>
     </main>
   );
