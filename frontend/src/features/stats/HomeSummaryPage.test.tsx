@@ -40,6 +40,28 @@ function buildEmptyTrendResponse(endMonth = '2026-12') {
   });
 }
 
+function buildEmptyComparisonResponse(currentMonth = '2026-12') {
+  const [yearStr, monthStr] = currentMonth.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const prevDate = new Date(Date.UTC(year, month - 2, 1));
+  const previousMonth = `${prevDate.getUTCFullYear()}-${String(prevDate.getUTCMonth() + 1).padStart(2, '0')}`;
+  return new Response(
+    JSON.stringify({
+      currentMonth,
+      previousMonth,
+      categories: [],
+      total: {
+        current: 0,
+        previous: 0,
+        differenceAmount: 0,
+        differencePercentage: null,
+      },
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
 describe('HomeSummaryPage (HU-7.1)', () => {
   const originalResizeObserver = globalThis.ResizeObserver;
 
@@ -75,6 +97,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       }
       if (url.startsWith('/api/v1/stats/monthly-trend')) {
         return buildEmptyTrendResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/comparison')) {
+        return buildEmptyComparisonResponse('2026-12');
       }
       return pendingFetch;
     });
@@ -134,6 +159,10 @@ describe('HomeSummaryPage (HU-7.1)', () => {
         const endMonth = url.includes('month=2025-12') ? '2025-12' : '2026-01';
         return buildEmptyTrendResponse(endMonth);
       }
+      if (url.startsWith('/api/v1/stats/comparison')) {
+        const currentMonth = url.includes('month=2025-12') ? '2025-12' : '2026-01';
+        return buildEmptyComparisonResponse(currentMonth);
+      }
       if (url.includes('month=2026-01')) {
         return new Response(
           JSON.stringify({
@@ -188,6 +217,10 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       '/api/v1/stats/monthly-trend?month=2025-12',
       expect.any(Object),
     );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/stats/comparison?month=2025-12',
+      expect.any(Object),
+    );
   });
 
   it('muestra ceros y aviso amigable cuando el mes no tiene movimientos', async () => {
@@ -201,6 +234,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       }
       if (url.startsWith('/api/v1/stats/monthly-trend')) {
         return buildEmptyTrendResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/comparison')) {
+        return buildEmptyComparisonResponse('2026-12');
       }
       return new Response(
         JSON.stringify({
@@ -241,6 +277,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       if (url.startsWith('/api/v1/stats/monthly-trend')) {
         return buildEmptyTrendResponse('2026-12');
       }
+      if (url.startsWith('/api/v1/stats/comparison')) {
+        return buildEmptyComparisonResponse('2026-12');
+      }
       return new Response(
         JSON.stringify({
           periodStart: '2026-12-01',
@@ -275,6 +314,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       }
       if (url.startsWith('/api/v1/stats/monthly-trend')) {
         return buildEmptyTrendResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/comparison')) {
+        return buildEmptyComparisonResponse('2026-12');
       }
       summaryCalls += 1;
       if (summaryCalls === 1) {

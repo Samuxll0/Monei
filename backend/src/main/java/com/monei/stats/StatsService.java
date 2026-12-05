@@ -3,16 +3,21 @@ package com.monei.stats;
 import com.monei.common.Currency;
 import com.monei.common.period.DatePeriod;
 import com.monei.common.period.PeriodResolver;
+import com.monei.stats.dto.CategoryComparisonItemResponse;
 import com.monei.stats.dto.ExpenseByCategoryItemResponse;
 import com.monei.stats.dto.MonthlySummaryResponse;
 import com.monei.stats.dto.MonthlyTrendItemResponse;
+import com.monei.stats.dto.PeriodComparisonResponse;
+import com.monei.stats.dto.PeriodComparisonTotalResponse;
 import com.monei.transactions.TransactionType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +34,8 @@ public class StatsService {
     private static final String OTHER_CATEGORY_COLOR = "#64748B";
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final BigDecimal EXACT_HUNDRED_PERCENT = new BigDecimal("100.0");
+    private static final BigDecimal ZERO_MONEY = BigDecimal.ZERO.setScale(2, RoundingMode.UNNECESSARY);
+    private static final BigDecimal ZERO_PERCENT = BigDecimal.ZERO.setScale(1, RoundingMode.UNNECESSARY);
 
     private final PeriodResolver periodResolver;
     private final StatsRepository statsRepository;
@@ -82,6 +89,84 @@ public class StatsService {
             items.add(MonthlyTrendItemResponse.of(period.month(), income, expense));
         }
         return List.copyOf(items);
+    }
+
+    @Transactional(readOnly = true)
+    public PeriodComparisonResponse getPeriodComparison(Long userId, YearMonth requestedMonth) {
+        List<DatePeriod> periods = periodResolver.resolveLastMonths(userId, requestedMonth, 2);
+        DatePeriod previousPeriod = periods.get(0);
+        DatePeriod currentPeriod = periods.get(1);
+        Currency mainCurrency = Currency.COP;
+        List<CategoryComparisonRow> rows = statsRepository.sumExpensesByParentCategoryForComparison(
+                userId,
+                currentPeriod.start(),
+                currentPeriod.end(),
+                previousPeriod.start(),
+                previousPeriod.end(),
+                mainCurrency);
+        return buildPeriodComparison(currentPeriod.month(), previousPeriod.month(), rows);
+    }
+
+    PeriodComparisonResponse buildPeriodComparison(
+            YearMonth currentMonth, YearMonth previousMonth, List<CategoryComparisonRow> rows) {
+        Objects.requireNonNull(currentMonth, "currentMonth es obligatorio");
+        Objects.requireNonNull(previousMonth, "previousMonth es obligatorio");
+
+        List<CategoryComparisonRow> sortedRows = (rows == null ? List.<CategoryComparisonRow>of() : rows).stream()
+                .filter(Objects::nonNull)
+                .filter(row -> safeMoney(row.currentAmount()).compareTo(BigDecimal.ZERO) > 0
+                        || safeMoney(row.previousAmount()).compareTo(BigDecimal.ZERO) > 0)
+                .sorted(Comparator
+                        .comparing((CategoryComparisonRow row) -> safeMoney(row.currentAmount()), Comparator.reverseOrder())
+                        .thenComparing(row -> safeMoney(row.previousAmount()), Comparator.reverseOrder())
+                        .thenComparing(CategoryComparisonRow::categoryId))
+                .toList();
+
+        List<CategoryComparisonItemResponse> categories = new ArrayList<>(sortedRows.size());
+        BigDecimal totalCurrent = ZERO_MONEY;
+        BigDecimal totalPrevious = ZERO_MONEY;
+
+        for (CategoryComparisonRow row : sortedRows) {
+            BigDecimal current = safeMoney(row.currentAmount());
+            BigDecimal previous = safeMoney(row.previousAmount());
+            BigDecimal diffAmount = current.subtract(previous);
+            BigDecimal diffPercentage = calculateDifferencePercentage(diffAmount, previous);
+
+            categories.add(CategoryComparisonItemResponse.of(
+                    row.categoryId(),
+                    row.name(),
+                    row.color(),
+                    current,
+                    previous,
+                    diffAmount,
+                    diffPercentage));
+
+            totalCurrent = totalCurrent.add(current);
+            totalPrevious = totalPrevious.add(previous);
+        }
+
+        BigDecimal totalDiffAmount = totalCurrent.subtract(totalPrevious);
+        BigDecimal totalDiffPercentage = calculateDifferencePercentage(totalDiffAmount, totalPrevious);
+
+        return new PeriodComparisonResponse(
+                currentMonth.toString(),
+                previousMonth.toString(),
+                categories,
+                PeriodComparisonTotalResponse.of(totalCurrent, totalPrevious, totalDiffAmount, totalDiffPercentage));
+    }
+
+    private BigDecimal safeMoney(BigDecimal value) {
+        return (value == null ? ZERO_MONEY : value).setScale(2, RoundingMode.UNNECESSARY);
+    }
+
+    private BigDecimal calculateDifferencePercentage(BigDecimal diffAmount, BigDecimal previous) {
+        if (previous.compareTo(BigDecimal.ZERO) == 0) {
+            return null;
+        }
+        BigDecimal percentage = diffAmount
+                .multiply(HUNDRED)
+                .divide(previous, 1, RoundingMode.HALF_UP);
+        return percentage.compareTo(BigDecimal.ZERO) == 0 ? ZERO_PERCENT : percentage;
     }
 
     List<ExpenseByCategoryItemResponse> buildExpensesByCategory(List<CategoryExpenseRow> rows) {

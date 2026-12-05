@@ -49,6 +49,25 @@ public class StatsRepository {
             ORDER BY amount DESC, category_id ASC
             """;
 
+    private static final String EXPENSES_COMPARISON_SQL = """
+            SELECT
+                COALESCE(p.id, c.id) AS category_id,
+                COALESCE(p.name, c.name) AS name,
+                COALESCE(p.color, c.color) AS color,
+                COALESCE(SUM(CASE WHEN t.occurred_on >= ? AND t.occurred_on <= ? THEN t.amount ELSE 0 END), 0) AS current_amount,
+                COALESCE(SUM(CASE WHEN t.occurred_on >= ? AND t.occurred_on <= ? THEN t.amount ELSE 0 END), 0) AS previous_amount
+            FROM transactions t
+            INNER JOIN categories c ON c.id = t.category_id AND c.user_id = t.user_id
+            LEFT JOIN categories p ON p.id = c.parent_id AND p.user_id = t.user_id
+            WHERE t.user_id = ?
+              AND t.type = 'EXPENSE'
+              AND t.currency = ?
+              AND t.occurred_on >= ?
+              AND t.occurred_on <= ?
+            GROUP BY COALESCE(p.id, c.id), COALESCE(p.name, c.name), COALESCE(p.color, c.color)
+            ORDER BY current_amount DESC, previous_amount DESC, category_id ASC
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public StatsRepository(JdbcTemplate jdbcTemplate) {
@@ -147,5 +166,33 @@ public class StatsRepository {
                 },
                 params.toArray());
         return totalsByPeriod;
+    }
+
+    public List<CategoryComparisonRow> sumExpensesByParentCategoryForComparison(
+            Long userId,
+            LocalDate currentStart,
+            LocalDate currentEnd,
+            LocalDate previousStart,
+            LocalDate previousEnd,
+            Currency currency) {
+        LocalDate minStart = previousStart.isBefore(currentStart) ? previousStart : currentStart;
+        LocalDate maxEnd = currentEnd.isAfter(previousEnd) ? currentEnd : previousEnd;
+
+        return jdbcTemplate.query(
+                EXPENSES_COMPARISON_SQL,
+                (rs, rowNum) -> new CategoryComparisonRow(
+                        rs.getLong("category_id"),
+                        rs.getString("name"),
+                        rs.getString("color"),
+                        rs.getBigDecimal("current_amount"),
+                        rs.getBigDecimal("previous_amount")),
+                currentStart,
+                currentEnd,
+                previousStart,
+                previousEnd,
+                userId,
+                currency.name(),
+                minStart,
+                maxEnd);
     }
 }

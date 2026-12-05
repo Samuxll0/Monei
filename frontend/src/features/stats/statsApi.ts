@@ -27,6 +27,30 @@ export interface MonthlyTrendItem {
   expense: number;
 }
 
+export interface CategoryComparisonItem {
+  categoryId: number;
+  name: string;
+  color: string;
+  current: number;
+  previous: number;
+  differenceAmount: number;
+  differencePercentage: number | null;
+}
+
+export interface PeriodComparisonTotal {
+  current: number;
+  previous: number;
+  differenceAmount: number;
+  differencePercentage: number | null;
+}
+
+export interface PeriodComparisonResponse {
+  currentMonth: string;
+  previousMonth: string;
+  categories: CategoryComparisonItem[];
+  total: PeriodComparisonTotal;
+}
+
 const SHORT_MONTH_LABELS_ES = [
   'Ene',
   'Feb',
@@ -126,6 +150,28 @@ export async function getMonthlyTrend(month?: string): Promise<MonthlyTrendItem[
     ? `/api/v1/stats/monthly-trend?month=${encodeURIComponent(month)}`
     : '/api/v1/stats/monthly-trend';
   return apiFetch<MonthlyTrendItem[]>(path);
+}
+
+export async function getPeriodComparison(month?: string): Promise<PeriodComparisonResponse> {
+  const path = month
+    ? `/api/v1/stats/comparison?month=${encodeURIComponent(month)}`
+    : '/api/v1/stats/comparison';
+  return apiFetch<PeriodComparisonResponse>(path);
+}
+
+export function formatSignedPercentage(percentage: number, locale = 'es-CO'): string {
+  const safe = Number.isFinite(percentage) ? percentage : 0;
+  const formatted = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(Math.abs(safe));
+  if (safe > 0) {
+    return `+${formatted} %`;
+  }
+  if (safe < 0) {
+    return `-${formatted} %`;
+  }
+  return `${formatted} %`;
 }
 
 export function formatShortMonthLabel(yearMonth: string): string {

@@ -5,6 +5,7 @@ import com.monei.common.period.PeriodResolver;
 import com.monei.stats.dto.ExpenseByCategoryItemResponse;
 import com.monei.stats.dto.MonthlySummaryResponse;
 import com.monei.stats.dto.MonthlyTrendItemResponse;
+import com.monei.stats.dto.PeriodComparisonResponse;
 import java.time.YearMonth;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
@@ -55,5 +56,13 @@ public class StatsController {
         Long userId = currentUserProvider.requireUserId();
         YearMonth parsedMonth = periodResolver.parseOptionalMonth(month);
         return ResponseEntity.ok(statsService.getMonthlyTrend(userId, parsedMonth));
+    }
+
+    @GetMapping("/comparison")
+    public ResponseEntity<PeriodComparisonResponse> getPeriodComparison(
+            @RequestParam(name = "month", required = false) String month) {
+        Long userId = currentUserProvider.requireUserId();
+        YearMonth parsedMonth = periodResolver.parseOptionalMonth(month);
+        return ResponseEntity.ok(statsService.getPeriodComparison(userId, parsedMonth));
     }
 }

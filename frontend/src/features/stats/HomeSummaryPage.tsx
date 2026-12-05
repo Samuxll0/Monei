@@ -7,6 +7,7 @@ import { ProfileMenu } from '../auth/ProfileMenu';
 import { ExpensesByCategorySection } from './ExpensesByCategorySection';
 import { MonthSelector } from './MonthSelector';
 import { MonthlyTrendSection } from './MonthlyTrendSection';
+import { PeriodComparisonSection } from './PeriodComparisonSection';
 import {
   compareYearMonths,
   formatPeriodRange,
@@ -280,6 +281,8 @@ export function HomeSummaryPage() {
         />
 
         <MonthlyTrendSection month={selectedMonth} currency={currency} />
+
+        <PeriodComparisonSection month={selectedMonth} currency={currency} />
       </div>
     </main>
   );
