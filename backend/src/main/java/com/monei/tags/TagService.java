@@ -5,9 +5,12 @@ import com.monei.tags.dto.TagResponse;
 import com.monei.users.UserRepository;
 import com.monei.users.UserStatus;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -124,6 +127,51 @@ public class TagService {
                 (rs, rowNum) -> new TagResponse(rs.getLong("id"), rs.getString("name")),
                 transactionId,
                 userId);
+    }
+
+    /**
+     * Carga en una sola consulta SQL todas las etiquetas asociadas a una página de movimientos
+     * pertenecientes al usuario autenticado (evita consultas N+1).
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, List<TagResponse>> getTagsForTransactions(
+            Long userId,
+            Collection<Long> transactionIds) {
+        if (transactionIds == null || transactionIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = transactionIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        String sql = """
+                SELECT tt.transaction_id, t.id, t.name
+                FROM transaction_tags tt
+                JOIN transactions tx ON tx.id = tt.transaction_id
+                JOIN tags t ON t.id = tt.tag_id
+                WHERE tt.transaction_id IN (%s) AND tx.user_id = ? AND t.user_id = ?
+                ORDER BY tt.transaction_id ASC, t.name ASC
+                """.formatted(placeholders);
+
+        Object[] params = new Object[ids.size() + 2];
+        for (int i = 0; i < ids.size(); i++) {
+            params[i] = ids.get(i);
+        }
+        params[ids.size()] = userId;
+        params[ids.size() + 1] = userId;
+
+        Map<Long, List<TagResponse>> tagsByTransactionId = new LinkedHashMap<>();
+        jdbcTemplate.query(sql, rs -> {
+            long txId = rs.getLong("transaction_id");
+            TagResponse tag = new TagResponse(rs.getLong("id"), rs.getString("name"));
+            tagsByTransactionId.computeIfAbsent(txId, ignored -> new ArrayList<>()).add(tag);
+        }, params);
+        return tagsByTransactionId;
     }
 
     private Tag createOrReuseTag(Long userId, String normalizedName, String comparisonKey) {

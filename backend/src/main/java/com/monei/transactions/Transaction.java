@@ -1,13 +1,18 @@
 package com.monei.transactions;
 
+import com.monei.accounts.Account;
+import com.monei.categories.Category;
 import com.monei.common.Currency;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -37,6 +42,18 @@ public class Transaction {
 
     @Column(name = "category_id", columnDefinition = "BIGINT UNSIGNED")
     private Long categoryId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id", insertable = false, updatable = false)
+    private Account account;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "to_account_id", insertable = false, updatable = false)
+    private Account toAccount;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id", insertable = false, updatable = false)
+    private Category category;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -183,5 +200,17 @@ public class Transaction {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Account getAccount() {
+        return account;
+    }
+
+    public Account getToAccount() {
+        return toAccount;
+    }
+
+    public Category getCategory() {
+        return category;
     }
 }

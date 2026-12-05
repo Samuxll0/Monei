@@ -5,7 +5,6 @@ import com.monei.accounts.AccountBalanceService;
 import com.monei.accounts.AccountRepository;
 import com.monei.categories.Category;
 import com.monei.categories.CategoryRepository;
-import com.monei.categories.CategoryService;
 import com.monei.categories.CategoryType;
 import com.monei.categories.dto.CategoryResponse;
 import com.monei.common.error.ApiException;
@@ -20,13 +19,14 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,11 +41,13 @@ public class TransactionService {
     private static final LocalDate MIN_OCCURRED_ON = LocalDate.of(2000, 1, 1);
     private static final int MAX_NOTE_LENGTH = 255;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final Sort LIST_SORT = Sort.by(
+            Sort.Order.desc("occurredOn"),
+            Sort.Order.desc("id"));
 
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
     private final CategoryRepository categoryRepository;
-    private final CategoryService categoryService;
     private final AccountBalanceService accountBalanceService;
     private final TagService tagService;
     private final Clock clock;
@@ -54,14 +56,12 @@ public class TransactionService {
             TransactionRepository transactionRepository,
             AccountRepository accountRepository,
             CategoryRepository categoryRepository,
-            CategoryService categoryService,
             AccountBalanceService accountBalanceService,
             TagService tagService,
             Clock clock) {
         this.transactionRepository = transactionRepository;
         this.accountRepository = accountRepository;
         this.categoryRepository = categoryRepository;
-        this.categoryService = categoryService;
         this.accountBalanceService = accountBalanceService;
         this.tagService = tagService;
         this.clock = clock;
@@ -306,32 +306,61 @@ public class TransactionService {
      */
     @Transactional(readOnly = true)
     public PagedTransactionsResponse listTransactions(Long userId, int page, int size) {
-        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+        if (page < 0 || size < 1) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
                     "VALIDATION_ERROR",
-                    "Parámetros de paginación inválidos. 'page' debe ser >= 0 y 'size' entre 1 y 100.");
+                    "Parámetros de paginación inválidos. 'page' debe ser >= 0 y 'size' mayor o igual a 1.");
         }
 
-        Page<Transaction> result = transactionRepository.findAllByUserIdOrderByOccurredOnDescIdDesc(
-                userId, PageRequest.of(page, size));
+        int effectiveSize = Math.min(size, MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(page, effectiveSize, LIST_SORT);
+        Page<Transaction> result = transactionRepository.findAllByUserId(userId, pageable);
         if (result.isEmpty()) {
-            return new PagedTransactionsResponse(List.of(), page, size, result.getTotalElements(), result.hasNext());
+            return new PagedTransactionsResponse(
+                    List.of(),
+                    result.getNumber(),
+                    result.getSize(),
+                    result.getTotalElements(),
+                    result.hasNext());
         }
 
-        List<Account> userAccounts = accountRepository.findAllByUserId(userId);
-        Map<Long, Account> accountsById = userAccounts.stream()
-                .collect(Collectors.toMap(Account::getId, Function.identity()));
-        Map<Long, BigDecimal> balancesByAccountId =
-                accountBalanceService.calculateBalancesByAccountId(userId, userAccounts);
-        Map<Long, CategoryResponse> categoriesById = flattenCategories(categoryService.listCategories(userId, null));
+        List<Long> txIds = result.getContent().stream().map(Transaction::getId).toList();
+        Map<Long, List<TagResponse>> tagsByTxId = tagService.getTagsForTransactions(userId, txIds);
 
         List<TransactionResponse> content = result.getContent().stream()
-                .map(tx -> toResponse(tx, userId, accountsById, balancesByAccountId, categoriesById))
+                .map(tx -> toListItemResponse(tx, tagsByTxId.getOrDefault(tx.getId(), List.of())))
                 .toList();
 
         return new PagedTransactionsResponse(
                 content, result.getNumber(), result.getSize(), result.getTotalElements(), result.hasNext());
+    }
+
+    private TransactionResponse toListItemResponse(Transaction tx, List<TagResponse> tags) {
+        Account account = tx.getAccount();
+        Account toAccount = tx.getToAccount();
+        Category category = tx.getCategory();
+
+        return new TransactionResponse(
+                tx.getId(),
+                tx.getType(),
+                tx.getAccountId(),
+                account == null ? null : account.getName(),
+                null,
+                tx.getToAccountId(),
+                toAccount == null ? null : toAccount.getName(),
+                null,
+                tx.getCategoryId(),
+                category == null ? null : category.getName(),
+                category == null ? null : category.getColor(),
+                category == null ? null : category.getIcon(),
+                tx.getAmount(),
+                tx.getCurrency(),
+                tx.getOccurredOn(),
+                tx.getNote(),
+                tx.getSource(),
+                tags,
+                tx.getCreatedAt());
     }
 
     private TransactionResponse toResponse(
@@ -371,19 +400,6 @@ public class TransactionService {
                 tx.getSource(),
                 tags,
                 tx.getCreatedAt());
-    }
-
-    private Map<Long, CategoryResponse> flattenCategories(List<CategoryResponse> roots) {
-        Map<Long, CategoryResponse> byId = new HashMap<>();
-        for (CategoryResponse root : roots) {
-            byId.put(root.id(), root);
-            if (root.children() != null) {
-                for (CategoryResponse child : root.children()) {
-                    byId.put(child.id(), child);
-                }
-            }
-        }
-        return byId;
     }
 
     private void validateSupportedType(TransactionType type) {
