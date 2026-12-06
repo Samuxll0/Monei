@@ -8,6 +8,7 @@ import { ExpensesByCategorySection } from './ExpensesByCategorySection';
 import { MonthSelector } from './MonthSelector';
 import { MonthlyTrendSection } from './MonthlyTrendSection';
 import { PeriodComparisonSection } from './PeriodComparisonSection';
+import { TopExpensesSection } from './TopExpensesSection';
 import {
   compareYearMonths,
   formatPeriodRange,
@@ -283,6 +284,13 @@ export function HomeSummaryPage() {
         <MonthlyTrendSection month={selectedMonth} currency={currency} />
 
         <PeriodComparisonSection month={selectedMonth} currency={currency} />
+
+        <TopExpensesSection
+          month={selectedMonth}
+          periodStart={periodStart}
+          periodEnd={periodEnd}
+          currency={currency}
+        />
       </div>
     </main>
   );

@@ -51,6 +51,35 @@ export interface PeriodComparisonResponse {
   total: PeriodComparisonTotal;
 }
 
+export interface TopExpenseTransactionItem {
+  id: number;
+  amount: number;
+  currency: CurrencyCode;
+  occurredOn: string;
+  note: string | null;
+  categoryId: number;
+  categoryName: string;
+  categoryColor: string;
+  categoryIcon: string;
+  categoryParentName: string | null;
+  accountId: number;
+  accountName: string;
+}
+
+export interface TopExpenseCategoryItem {
+  categoryId: number;
+  name: string;
+  color: string;
+  icon: string;
+  amount: number;
+  transactionCount: number;
+}
+
+export interface TopExpensesResponse {
+  topTransactions: TopExpenseTransactionItem[];
+  topCategories: TopExpenseCategoryItem[];
+}
+
 const SHORT_MONTH_LABELS_ES = [
   'Ene',
   'Feb',
@@ -159,6 +188,13 @@ export async function getPeriodComparison(month?: string): Promise<PeriodCompari
   return apiFetch<PeriodComparisonResponse>(path);
 }
 
+export async function getTopExpenses(month?: string): Promise<TopExpensesResponse> {
+  const path = month
+    ? `/api/v1/stats/top-expenses?month=${encodeURIComponent(month)}`
+    : '/api/v1/stats/top-expenses';
+  return apiFetch<TopExpensesResponse>(path);
+}
+
 export function formatSignedPercentage(percentage: number, locale = 'es-CO'): string {
   const safe = Number.isFinite(percentage) ? percentage : 0;
   const formatted = new Intl.NumberFormat(locale, {
@@ -213,6 +249,18 @@ export function buildCategoryTransactionsUrl(
   if (ids.length > 0) {
     params.set('categoryIds', ids.join(','));
   }
+  params.set('from', periodStart);
+  params.set('to', periodEnd);
+  return `/movimientos?${params.toString()}`;
+}
+
+export function buildSingleCategoryTransactionsUrl(
+  categoryId: number,
+  periodStart: string,
+  periodEnd: string,
+): string {
+  const params = new URLSearchParams();
+  params.set('categoryIds', String(categoryId));
   params.set('from', periodStart);
   params.set('to', periodEnd);
   return `/movimientos?${params.toString()}`;

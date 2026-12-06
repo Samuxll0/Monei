@@ -62,6 +62,16 @@ function buildEmptyComparisonResponse(currentMonth = '2026-12') {
   );
 }
 
+function buildEmptyTopExpensesResponse() {
+  return new Response(
+    JSON.stringify({
+      topTransactions: [],
+      topCategories: [],
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
 describe('HomeSummaryPage (HU-7.1)', () => {
   const originalResizeObserver = globalThis.ResizeObserver;
 
@@ -100,6 +110,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       }
       if (url.startsWith('/api/v1/stats/comparison')) {
         return buildEmptyComparisonResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/top-expenses')) {
+        return buildEmptyTopExpensesResponse();
       }
       return pendingFetch;
     });
@@ -163,6 +176,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
         const currentMonth = url.includes('month=2025-12') ? '2025-12' : '2026-01';
         return buildEmptyComparisonResponse(currentMonth);
       }
+      if (url.startsWith('/api/v1/stats/top-expenses')) {
+        return buildEmptyTopExpensesResponse();
+      }
       if (url.includes('month=2026-01')) {
         return new Response(
           JSON.stringify({
@@ -221,6 +237,10 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       '/api/v1/stats/comparison?month=2025-12',
       expect.any(Object),
     );
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/v1/stats/top-expenses?month=2025-12',
+      expect.any(Object),
+    );
   });
 
   it('muestra ceros y aviso amigable cuando el mes no tiene movimientos', async () => {
@@ -237,6 +257,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       }
       if (url.startsWith('/api/v1/stats/comparison')) {
         return buildEmptyComparisonResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/top-expenses')) {
+        return buildEmptyTopExpensesResponse();
       }
       return new Response(
         JSON.stringify({
@@ -280,6 +303,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       if (url.startsWith('/api/v1/stats/comparison')) {
         return buildEmptyComparisonResponse('2026-12');
       }
+      if (url.startsWith('/api/v1/stats/top-expenses')) {
+        return buildEmptyTopExpensesResponse();
+      }
       return new Response(
         JSON.stringify({
           periodStart: '2026-12-01',
@@ -317,6 +343,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
       }
       if (url.startsWith('/api/v1/stats/comparison')) {
         return buildEmptyComparisonResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/top-expenses')) {
+        return buildEmptyTopExpensesResponse();
       }
       summaryCalls += 1;
       if (summaryCalls === 1) {

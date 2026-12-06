@@ -9,6 +9,9 @@ import com.monei.stats.dto.MonthlySummaryResponse;
 import com.monei.stats.dto.MonthlyTrendItemResponse;
 import com.monei.stats.dto.PeriodComparisonResponse;
 import com.monei.stats.dto.PeriodComparisonTotalResponse;
+import com.monei.stats.dto.TopExpenseCategoryItemResponse;
+import com.monei.stats.dto.TopExpenseTransactionItemResponse;
+import com.monei.stats.dto.TopExpensesResponse;
 import com.monei.transactions.TransactionType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -29,6 +32,7 @@ public class StatsService {
 
     private static final int MAX_CATEGORIES_WITHOUT_GROUPING = 6;
     private static final int TOP_CATEGORIES_WHEN_GROUPED = 5;
+    private static final int TOP_EXPENSES_LIMIT = 5;
     private static final int MONTHLY_TREND_MONTHS = 6;
     private static final String OTHER_CATEGORY_NAME = "Resto";
     private static final String OTHER_CATEGORY_COLOR = "#64748B";
@@ -105,6 +109,36 @@ public class StatsService {
                 previousPeriod.end(),
                 mainCurrency);
         return buildPeriodComparison(currentPeriod.month(), previousPeriod.month(), rows);
+    }
+
+    @Transactional(readOnly = true)
+    public TopExpensesResponse getTopExpenses(Long userId, YearMonth requestedMonth) {
+        DatePeriod period = periodResolver.resolveMonth(userId, requestedMonth);
+        Currency mainCurrency = Currency.COP;
+        List<TopExpenseTransactionRow> transactionRows = statsRepository.findTopExpenseTransactionsForPeriod(
+                userId, period.start(), period.end(), mainCurrency, TOP_EXPENSES_LIMIT);
+        List<TopCategoryExpenseRow> categoryRows = statsRepository.findTopExpenseCategoriesForPeriod(
+                userId, period.start(), period.end(), mainCurrency, TOP_EXPENSES_LIMIT);
+        return buildTopExpenses(transactionRows, categoryRows);
+    }
+
+    TopExpensesResponse buildTopExpenses(
+            List<TopExpenseTransactionRow> transactionRows, List<TopCategoryExpenseRow> categoryRows) {
+        List<TopExpenseTransactionItemResponse> topTransactions = (transactionRows == null
+                ? List.<TopExpenseTransactionRow>of()
+                : transactionRows).stream()
+                .filter(Objects::nonNull)
+                .limit(TOP_EXPENSES_LIMIT)
+                .map(TopExpenseTransactionItemResponse::from)
+                .toList();
+        List<TopExpenseCategoryItemResponse> topCategories = (categoryRows == null
+                ? List.<TopCategoryExpenseRow>of()
+                : categoryRows).stream()
+                .filter(Objects::nonNull)
+                .limit(TOP_EXPENSES_LIMIT)
+                .map(TopExpenseCategoryItemResponse::from)
+                .toList();
+        return new TopExpensesResponse(topTransactions, topCategories);
     }
 
     PeriodComparisonResponse buildPeriodComparison(

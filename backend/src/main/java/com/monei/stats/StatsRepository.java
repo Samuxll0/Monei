@@ -68,6 +68,55 @@ public class StatsRepository {
             ORDER BY current_amount DESC, previous_amount DESC, category_id ASC
             """;
 
+    private static final String TOP_EXPENSE_TRANSACTIONS_SQL = """
+            SELECT
+                t.id,
+                t.amount,
+                t.currency,
+                t.occurred_on,
+                t.note,
+                c.id AS category_id,
+                c.name AS category_name,
+                c.color AS category_color,
+                c.icon AS category_icon,
+                p.name AS category_parent_name,
+                a.id AS account_id,
+                a.name AS account_name
+            FROM transactions t
+            INNER JOIN accounts a ON a.id = t.account_id AND a.user_id = t.user_id
+            INNER JOIN categories c ON c.id = t.category_id AND c.user_id = t.user_id
+            LEFT JOIN categories p ON p.id = c.parent_id AND p.user_id = t.user_id
+            WHERE t.user_id = ?
+              AND t.type = 'EXPENSE'
+              AND t.currency = ?
+              AND t.occurred_on >= ?
+              AND t.occurred_on <= ?
+            ORDER BY t.amount DESC, t.occurred_on DESC, t.id DESC
+            LIMIT ?
+            """;
+
+    private static final String TOP_EXPENSE_CATEGORIES_SQL = """
+            SELECT
+                COALESCE(p.id, c.id) AS category_id,
+                COALESCE(p.name, c.name) AS name,
+                COALESCE(p.color, c.color) AS color,
+                COALESCE(p.icon, c.icon) AS icon,
+                COALESCE(SUM(t.amount), 0) AS amount,
+                COUNT(t.id) AS transaction_count,
+                MAX(t.occurred_on) AS last_occurred_on
+            FROM transactions t
+            INNER JOIN categories c ON c.id = t.category_id AND c.user_id = t.user_id
+            LEFT JOIN categories p ON p.id = c.parent_id AND p.user_id = t.user_id
+            WHERE t.user_id = ?
+              AND t.type = 'EXPENSE'
+              AND t.currency = ?
+              AND t.occurred_on >= ?
+              AND t.occurred_on <= ?
+            GROUP BY COALESCE(p.id, c.id), COALESCE(p.name, c.name), COALESCE(p.color, c.color), COALESCE(p.icon, c.icon)
+            ORDER BY amount DESC, last_occurred_on DESC, category_id DESC
+            LIMIT ?
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public StatsRepository(JdbcTemplate jdbcTemplate) {
@@ -194,5 +243,47 @@ public class StatsRepository {
                 currency.name(),
                 minStart,
                 maxEnd);
+    }
+
+    public List<TopExpenseTransactionRow> findTopExpenseTransactionsForPeriod(
+            Long userId, LocalDate periodStart, LocalDate periodEnd, Currency currency, int limit) {
+        return jdbcTemplate.query(
+                TOP_EXPENSE_TRANSACTIONS_SQL,
+                (rs, rowNum) -> new TopExpenseTransactionRow(
+                        rs.getLong("id"),
+                        rs.getBigDecimal("amount"),
+                        Currency.valueOf(rs.getString("currency")),
+                        rs.getDate("occurred_on").toLocalDate(),
+                        rs.getString("note"),
+                        rs.getLong("category_id"),
+                        rs.getString("category_name"),
+                        rs.getString("category_color"),
+                        rs.getString("category_icon"),
+                        rs.getString("category_parent_name"),
+                        rs.getLong("account_id"),
+                        rs.getString("account_name")),
+                userId,
+                currency.name(),
+                periodStart,
+                periodEnd,
+                limit);
+    }
+
+    public List<TopCategoryExpenseRow> findTopExpenseCategoriesForPeriod(
+            Long userId, LocalDate periodStart, LocalDate periodEnd, Currency currency, int limit) {
+        return jdbcTemplate.query(
+                TOP_EXPENSE_CATEGORIES_SQL,
+                (rs, rowNum) -> new TopCategoryExpenseRow(
+                        rs.getLong("category_id"),
+                        rs.getString("name"),
+                        rs.getString("color"),
+                        rs.getString("icon"),
+                        rs.getBigDecimal("amount"),
+                        rs.getLong("transaction_count")),
+                userId,
+                currency.name(),
+                periodStart,
+                periodEnd,
+                limit);
     }
 }
