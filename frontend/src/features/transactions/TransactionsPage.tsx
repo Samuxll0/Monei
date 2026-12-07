@@ -104,6 +104,7 @@ function flattenCategoryNames(categories: CategoryItem[]): Map<number, string> {
 export function TransactionsPage() {
   const settings = useOptionalSettings();
   const mainCurrency = settings?.mainCurrency ?? 'COP';
+  const dateFormat = settings?.dateFormat ?? 'DD/MM/YYYY';
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -319,14 +320,14 @@ export function TransactionsPage() {
     if (filters.from) {
       chips.push({
         key: 'from',
-        label: `Desde: ${formatShortTransactionDate(filters.from)}`,
+        label: `Desde: ${formatShortTransactionDate(filters.from, dateFormat)}`,
         onRemove: () => updateFiltersInUrl({ ...filters, from: undefined }),
       });
     }
     if (filters.to) {
       chips.push({
         key: 'to',
-        label: `Hasta: ${formatShortTransactionDate(filters.to)}`,
+        label: `Hasta: ${formatShortTransactionDate(filters.to, dateFormat)}`,
         onRemove: () => updateFiltersInUrl({ ...filters, to: undefined }),
       });
     }
@@ -378,7 +379,7 @@ export function TransactionsPage() {
 
     return chips;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, categoryNamesById, accountNamesById, mainCurrency]);
+  }, [filters, categoryNamesById, accountNamesById, mainCurrency, dateFormat]);
 
   const handleCloseToast = () => {
     setLocalToast(null);
@@ -698,7 +699,7 @@ export function TransactionsPage() {
                         {group.items.map((tx) => {
                           const title = getTransactionTitle(tx);
                           const typeBadge = TYPE_BADGE_MAP[tx.type];
-                          const shortDate = formatShortTransactionDate(tx.occurredOn);
+                          const shortDate = formatShortTransactionDate(tx.occurredOn, dateFormat);
 
                           return (
                             <li

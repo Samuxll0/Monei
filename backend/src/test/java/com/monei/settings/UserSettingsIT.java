@@ -247,6 +247,83 @@ class UserSettingsIT extends AbstractTwoUserIntegrationTest {
         assertThat(accountResponse.getBody().currency()).isEqualTo(Currency.USD);
     }
 
+    @Test
+    void updatesDateFormatAndMonthStartDayAndPersistsAcrossRelogin() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        HttpResponse<String> patchResponse = patchSettings(
+                userA.accessToken(),
+                "{\"dateFormat\":\"MM/DD/YYYY\",\"monthStartDay\":15}");
+        assertThat(patchResponse.statusCode()).isEqualTo(200);
+        UserSettingsResponse updated = objectMapper.readValue(patchResponse.body(), UserSettingsResponse.class);
+        assertThat(updated.dateFormat()).isEqualTo("MM/DD/YYYY");
+        assertThat(updated.monthStartDay()).isEqualTo(15);
+
+        HttpResponse<String> patchDay28 = patchSettings(
+                userA.accessToken(),
+                "{\"dateFormat\":\"YYYY-MM-DD\",\"monthStartDay\":28}");
+        assertThat(patchDay28.statusCode()).isEqualTo(200);
+
+        ResponseEntity<Void> logoutResponse = restTemplate.postForEntity("/api/v1/auth/logout", null, Void.class);
+        assertThat(logoutResponse.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        ResponseEntity<AccessTokenResponse> reloginResponse = restTemplate.postForEntity(
+                "/api/v1/auth/login",
+                new LoginRequest("ana@mail.com", "ClaveSegura123"),
+                AccessTokenResponse.class);
+        assertThat(reloginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(reloginResponse.getBody()).isNotNull();
+
+        ResponseEntity<UserSettingsResponse> afterRelogin = getSettings(reloginResponse.getBody().accessToken());
+        assertThat(afterRelogin.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(afterRelogin.getBody()).isNotNull();
+        assertThat(afterRelogin.getBody().dateFormat()).isEqualTo("YYYY-MM-DD");
+        assertThat(afterRelogin.getBody().monthStartDay()).isEqualTo(28);
+    }
+
+    @Test
+    void rejectsInvalidDateFormatAndOutOfRangeMonthStartDays() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        for (String payload : List.of(
+                "{\"dateFormat\":\"DD-MM-YYYY\"}",
+                "{\"dateFormat\":\"\"}",
+                "{\"dateFormat\":\"dd/mm/yyyy\"}",
+                "{\"monthStartDay\":0}",
+                "{\"monthStartDay\":-1}",
+                "{\"monthStartDay\":29}",
+                "{\"monthStartDay\":31}")) {
+            HttpResponse<String> response = patchSettings(userA.accessToken(), payload);
+            assertThat(response.statusCode()).isEqualTo(400);
+            ApiErrorResponse error = objectMapper.readValue(response.body(), ApiErrorResponse.class);
+            assertThat(error.code()).isEqualTo("VALIDATION_ERROR");
+            assertThat(error.details()).isNotEmpty();
+        }
+
+        ResponseEntity<UserSettingsResponse> current = getSettings(userA.accessToken());
+        assertThat(current.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(current.getBody()).isNotNull();
+        assertThat(current.getBody().dateFormat()).isEqualTo("DD/MM/YYYY");
+        assertThat(current.getBody().monthStartDay()).isEqualTo(1);
+    }
+
+    @Test
+    void isolatesDateFormatAndMonthStartDayBetweenTwoUsers() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Usuario A", "usera@mail.com", "ClaveSegura123");
+        TestUserSession userB = createAuthenticatedUser("Usuario B", "userb@mail.com", "ClaveSegura123");
+
+        HttpResponse<String> updateA = patchSettings(
+                userA.accessToken(),
+                "{\"dateFormat\":\"YYYY-MM-DD\",\"monthStartDay\":15}");
+        assertThat(updateA.statusCode()).isEqualTo(200);
+
+        ResponseEntity<UserSettingsResponse> readB = getSettings(userB.accessToken());
+        assertThat(readB.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readB.getBody()).isNotNull();
+        assertThat(readB.getBody().dateFormat()).isEqualTo("DD/MM/YYYY");
+        assertThat(readB.getBody().monthStartDay()).isEqualTo(1);
+    }
+
     private ResponseEntity<UserSettingsResponse> getSettings(String accessToken) {
         return restTemplate.exchange(
                 "/api/v1/settings",

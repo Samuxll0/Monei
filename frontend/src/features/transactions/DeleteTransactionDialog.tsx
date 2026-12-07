@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { MoneyText } from '../../shared/money/MoneyText';
+import { useOptionalSettings } from '../settings/useSettings';
+import { formatShortTransactionDate } from './transactionDateFormat';
 import { type TransactionItem } from './transactionsApi';
 
 interface DeleteTransactionDialogProps {
@@ -24,6 +26,12 @@ export function DeleteTransactionDialog({
   onCancel,
   onConfirm,
 }: DeleteTransactionDialogProps) {
+  const settings = useOptionalSettings();
+  const formattedDate = formatShortTransactionDate(
+    transaction.occurredOn,
+    settings?.dateFormat ?? 'DD/MM/YYYY',
+  );
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !isSubmitting) {
@@ -66,8 +74,8 @@ export function DeleteTransactionDialog({
           </div>
           <p className="text-xs text-monei-muted">
             {transaction.type === 'TRANSFER'
-              ? `Transferencia · ${transaction.occurredOn}`
-              : `${transaction.accountName ?? 'Cuenta'} · ${transaction.occurredOn}`}
+              ? `Transferencia · ${formattedDate}`
+              : `${transaction.accountName ?? 'Cuenta'} · ${formattedDate}`}
           </p>
           {transaction.note ? (
             <p className="pt-1 text-monei-text/90">Nota: {transaction.note}</p>

@@ -6,6 +6,7 @@ import com.monei.settings.dto.UpdateUserSettingsRequest;
 import com.monei.settings.dto.UserSettingsResponse;
 import com.monei.users.UserRepository;
 import com.monei.users.UserStatus;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -20,6 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserSettingsService {
 
     private static final Set<String> ALLOWED_CURRENCIES = Set.of("COP", "USD", "EUR");
+    private static final Set<String> ALLOWED_DATE_FORMATS = Set.of("DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD");
+    private static final int MIN_MONTH_START_DAY = 1;
+    private static final int MAX_MONTH_START_DAY = 28;
 
     private final UserSettingsRepository userSettingsRepository;
     private final UserRepository userRepository;
@@ -42,9 +46,54 @@ public class UserSettingsService {
         verifyActiveUser(userId);
         UserSettings settings = getOrCreateSettings(userId);
 
-        if (request != null && request.mainCurrency() != null) {
-            Currency currency = parseAllowedCurrency(request.mainCurrency());
-            settings.changeMainCurrency(currency);
+        if (request != null) {
+            List<String> errors = new ArrayList<>();
+            Currency nextCurrency = null;
+            String nextDateFormat = null;
+            Integer nextMonthStartDay = null;
+
+            if (request.mainCurrency() != null) {
+                if (!ALLOWED_CURRENCIES.contains(request.mainCurrency())) {
+                    errors.add("mainCurrency: La moneda principal debe ser COP, USD o EUR.");
+                } else {
+                    nextCurrency = Currency.valueOf(request.mainCurrency());
+                }
+            }
+
+            if (request.dateFormat() != null) {
+                if (!ALLOWED_DATE_FORMATS.contains(request.dateFormat())) {
+                    errors.add("dateFormat: El formato de fecha debe ser DD/MM/YYYY, MM/DD/YYYY o YYYY-MM-DD.");
+                } else {
+                    nextDateFormat = request.dateFormat();
+                }
+            }
+
+            if (request.monthStartDay() != null) {
+                int day = request.monthStartDay();
+                if (day < MIN_MONTH_START_DAY || day > MAX_MONTH_START_DAY) {
+                    errors.add("monthStartDay: El día de inicio del mes debe estar entre 1 y 28.");
+                } else {
+                    nextMonthStartDay = day;
+                }
+            }
+
+            if (!errors.isEmpty()) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "VALIDATION_ERROR",
+                        "Revisa los datos enviados.",
+                        errors);
+            }
+
+            if (nextCurrency != null) {
+                settings.changeMainCurrency(nextCurrency);
+            }
+            if (nextDateFormat != null) {
+                settings.changeDateFormat(nextDateFormat);
+            }
+            if (nextMonthStartDay != null) {
+                settings.changeMonthStartDay(nextMonthStartDay);
+            }
         }
 
         UserSettings saved = userSettingsRepository.saveAndFlush(settings);
@@ -56,6 +105,13 @@ public class UserSettingsService {
         return userSettingsRepository.findByUserId(userId)
                 .map(UserSettings::getMainCurrency)
                 .orElse(Currency.COP);
+    }
+
+    @Transactional(readOnly = true)
+    public int getMonthStartDay(Long userId) {
+        return userSettingsRepository.findByUserId(userId)
+                .map(UserSettings::getMonthStartDay)
+                .orElse((int) UserSettings.DEFAULT_MONTH_START_DAY);
     }
 
     private UserSettings getOrCreateSettings(Long userId) {
@@ -70,17 +126,6 @@ public class UserSettingsService {
             return userSettingsRepository.findByUserId(userId)
                     .orElseThrow(() -> ex);
         }
-    }
-
-    private Currency parseAllowedCurrency(String rawCurrency) {
-        if (!ALLOWED_CURRENCIES.contains(rawCurrency)) {
-            throw new ApiException(
-                    HttpStatus.BAD_REQUEST,
-                    "VALIDATION_ERROR",
-                    "Revisa los datos enviados.",
-                    List.of("mainCurrency: La moneda principal debe ser COP, USD o EUR."));
-        }
-        return Currency.valueOf(rawCurrency);
     }
 
     private void verifyActiveUser(Long userId) {

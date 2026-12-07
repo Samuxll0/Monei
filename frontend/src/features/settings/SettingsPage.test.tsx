@@ -10,6 +10,16 @@ import { AuthProvider } from '../auth/AuthContext';
 import { RutaProtegida } from '../auth/RutaProtegida';
 import { SettingsProvider } from './SettingsContext';
 import { SettingsPage } from './SettingsPage';
+import { useSettings } from './useSettings';
+
+function LiveDatePreview() {
+  const { formatDate } = useSettings();
+  return (
+    <section aria-label="Fecha en vivo de ejemplo">
+      <span>{formatDate('2026-12-05')}</span>
+    </section>
+  );
+}
 
 function SettingsWithLiveMoney() {
   return (
@@ -17,6 +27,7 @@ function SettingsWithLiveMoney() {
       <section aria-label="Monto en vivo de ejemplo">
         <MoneyText amount={25000} type="BALANCE" />
       </section>
+      <LiveDatePreview />
       <SettingsPage />
     </div>
   );
@@ -371,5 +382,109 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
     expect(
       await screen.findByRole('radio', { name: /Peso colombiano \(COP\)/i }),
     ).toBeInTheDocument();
+  });
+
+  it('cambia el formato de fecha y el día de inicio del mes actualizando la UI en vivo (HU-8.2)', async () => {
+    const user = userEvent.setup();
+    let currentDateFormat: 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD' = 'DD/MM/YYYY';
+    let currentMonthStartDay = 1;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+
+      if (url === '/api/v1/auth/refresh') {
+        return new Response(JSON.stringify({ accessToken: 'jwt-activo' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/users/me') {
+        return new Response(
+          JSON.stringify({
+            id: 1,
+            name: 'Ana Gómez',
+            email: 'ana@mail.com',
+            status: 'ACTIVE',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/settings' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            mainCurrency: 'COP',
+            dateFormat: currentDateFormat,
+            monthStartDay: currentMonthStartDay,
+            theme: 'SYSTEM',
+            onboardingCompleted: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/settings' && method === 'PATCH') {
+        const body = JSON.parse(String(init?.body)) as {
+          dateFormat?: 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'YYYY-MM-DD';
+          monthStartDay?: number;
+        };
+        if (body.dateFormat) {
+          currentDateFormat = body.dateFormat;
+        }
+        if (typeof body.monthStartDay === 'number') {
+          currentMonthStartDay = body.monthStartDay;
+        }
+        return new Response(
+          JSON.stringify({
+            mainCurrency: 'COP',
+            dateFormat: currentDateFormat,
+            monthStartDay: currentMonthStartDay,
+            theme: 'SYSTEM',
+            onboardingCompleted: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts?includeArchived=true') {
+        return new Response(
+          JSON.stringify({
+            accounts: [],
+            summary: {
+              totalBalance: 0,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderSettingsFlow();
+
+    const mmDdRadio = await screen.findByRole('radio', { name: /Mes \/ Día \/ Año/i });
+    const liveDateContainer = screen.getByLabelText('Fecha en vivo de ejemplo');
+    expect(liveDateContainer).toHaveTextContent('05/12/2026');
+    await user.click(mmDdRadio);
+    await user.click(screen.getByRole('button', { name: 'Guardar formato de fecha' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /Tu formato de fecha ahora es MM\/DD\/YYYY\./i,
+      );
+    });
+    expect(liveDateContainer).toHaveTextContent('12/05/2026');
+
+    const monthStartSelect = screen.getByLabelText('Día del mes en que empieza tu período');
+    await user.selectOptions(monthStartSelect, '15');
+    expect(screen.getByText('Período actual con día 15')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Guardar día de inicio' }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Tu mes financiero ahora empieza el día 15\./i),
+      ).toBeInTheDocument();
+    });
   });
 });

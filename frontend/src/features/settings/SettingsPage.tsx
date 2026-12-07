@@ -2,6 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
+import {
+  formatIsoDate,
+  formatPeriodRangeShort,
+  getCurrentFinancialBogotaMonth,
+  getPeriodForMonth,
+} from '../../shared/date/formatDate';
 import { formatMoney } from '../../shared/money/formatMoney';
 import { MoneyText } from '../../shared/money/MoneyText';
 import {
@@ -10,7 +16,12 @@ import {
   listAccounts,
 } from '../accounts/accountsApi';
 import { ProfileMenu } from '../auth/ProfileMenu';
-import { CURRENCY_OPTIONS } from './settingsApi';
+import {
+  CURRENCY_OPTIONS,
+  DATE_FORMAT_OPTIONS,
+  type DateFormatOption,
+  MONTH_START_DAYS,
+} from './settingsApi';
 import { useSettings } from './useSettings';
 
 function getSettingsErrorMessage(error: unknown): string {
@@ -20,9 +31,9 @@ function getSettingsErrorMessage(error: unknown): string {
   return 'No pudimos conectarnos con el servidor. Revisa tu conexión e intenta de nuevo.';
 }
 
-function getSaveErrorMessage(error: unknown): string {
+function getSaveErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiRequestError) {
-    return error.apiError?.message ?? 'No pudimos guardar tu moneda principal. Intenta de nuevo.';
+    return error.apiError?.message ?? fallback;
   }
   return 'No pudimos guardar el cambio. Revisa tu conexión e intenta de nuevo.';
 }
@@ -31,6 +42,8 @@ export function SettingsPage() {
   const {
     settings,
     mainCurrency,
+    dateFormat,
+    monthStartDay,
     isLoading,
     isError,
     isFetching,
@@ -44,11 +57,31 @@ export function SettingsPage() {
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [selectedDateFormat, setSelectedDateFormat] = useState<DateFormatOption>(dateFormat);
+  const [dateFeedback, setDateFeedback] = useState<string | null>(null);
+  const [dateSaveError, setDateSaveError] = useState<string | null>(null);
+
+  const [selectedMonthStartDay, setSelectedMonthStartDay] = useState<number>(monthStartDay);
+  const [monthStartFeedback, setMonthStartFeedback] = useState<string | null>(null);
+  const [monthStartSaveError, setMonthStartSaveError] = useState<string | null>(null);
+
   useEffect(() => {
     if (settings?.mainCurrency) {
       setSelectedCurrency(settings.mainCurrency);
     }
   }, [settings?.mainCurrency]);
+
+  useEffect(() => {
+    if (settings?.dateFormat) {
+      setSelectedDateFormat(settings.dateFormat);
+    }
+  }, [settings?.dateFormat]);
+
+  useEffect(() => {
+    if (typeof settings?.monthStartDay === 'number') {
+      setSelectedMonthStartDay(settings.monthStartDay);
+    }
+  }, [settings?.monthStartDay]);
 
   const accountsQuery = useQuery({
     queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY,
@@ -62,7 +95,16 @@ export function SettingsPage() {
   );
   const hasOtherCurrencyAccounts = otherCurrencyAccounts.length > 0;
   const hasAccounts = accountsQuery.isSuccess && accounts.length === 0;
-  const hasUnsavedChange = settings ? selectedCurrency !== settings.mainCurrency : false;
+  const hasUnsavedCurrency = settings ? selectedCurrency !== settings.mainCurrency : false;
+  const hasUnsavedDateFormat = settings ? selectedDateFormat !== settings.dateFormat : false;
+  const hasUnsavedMonthStartDay = settings ? selectedMonthStartDay !== settings.monthStartDay : false;
+
+  const previewPeriodMonth = getCurrentFinancialBogotaMonth(selectedMonthStartDay);
+  const previewPeriod = getPeriodForMonth(previewPeriodMonth, selectedMonthStartDay);
+  const previewPeriodRange = formatPeriodRangeShort(
+    previewPeriod.periodStart,
+    previewPeriod.periodEnd,
+  );
 
   const handleSaveCurrency = async () => {
     setFeedbackMessage(null);
@@ -73,7 +115,35 @@ export function SettingsPage() {
         `Tu moneda principal ahora es ${updated.mainCurrency}. Los montos existentes no se convirtieron.`,
       );
     } catch (err) {
-      setSaveError(getSaveErrorMessage(err));
+      setSaveError(getSaveErrorMessage(err, 'No pudimos guardar tu moneda principal. Intenta de nuevo.'));
+    }
+  };
+
+  const handleSaveDateFormat = async () => {
+    setDateFeedback(null);
+    setDateSaveError(null);
+    try {
+      const updated = await updateSettings({ dateFormat: selectedDateFormat });
+      setDateFeedback(
+        `Tu formato de fecha ahora es ${updated.dateFormat}.`,
+      );
+    } catch (err) {
+      setDateSaveError(getSaveErrorMessage(err, 'No pudimos guardar tu formato de fecha. Intenta de nuevo.'));
+    }
+  };
+
+  const handleSaveMonthStartDay = async () => {
+    setMonthStartFeedback(null);
+    setMonthStartSaveError(null);
+    try {
+      const updated = await updateSettings({ monthStartDay: selectedMonthStartDay });
+      setMonthStartFeedback(
+        `Tu mes financiero ahora empieza el día ${updated.monthStartDay}.`,
+      );
+    } catch (err) {
+      setMonthStartSaveError(
+        getSaveErrorMessage(err, 'No pudimos guardar el día de inicio del mes. Intenta de nuevo.'),
+      );
     }
   };
 
@@ -90,7 +160,7 @@ export function SettingsPage() {
             </Link>
             <h1 className="text-2xl font-bold tracking-tight text-monei-text">Configuración</h1>
             <p className="text-sm text-monei-muted">
-              Elige tu moneda principal para mostrar los montos en toda la app.
+              Personaliza tu moneda principal, el formato de fechas y el inicio de tu mes.
             </p>
           </div>
           <ProfileMenu />
@@ -238,10 +308,158 @@ export function SettingsPage() {
               <button
                 type="button"
                 onClick={() => void handleSaveCurrency()}
-                disabled={isUpdating || !hasUnsavedChange}
+                disabled={isUpdating || !hasUnsavedCurrency}
                 className="monei-btn-primary mt-5 min-h-11 w-full px-4 py-3 text-base"
               >
                 {isUpdating ? 'Guardando moneda…' : 'Guardar moneda'}
+              </button>
+            </section>
+
+            <section className="monei-card p-5">
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-monei-text">Formato de fecha</h2>
+                <p className="text-sm text-monei-muted">
+                  Elige cómo se muestran las fechas en movimientos, filtros y reportes.
+                </p>
+              </div>
+
+              {dateFeedback ? (
+                <div
+                  role="status"
+                  className="mt-4 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm text-monei-income"
+                >
+                  {dateFeedback}
+                </div>
+              ) : null}
+
+              {dateSaveError ? (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
+                >
+                  {dateSaveError}
+                </div>
+              ) : null}
+
+              <div
+                role="radiogroup"
+                aria-label="Formato de fecha"
+                className="mt-4 space-y-2.5"
+              >
+                {DATE_FORMAT_OPTIONS.map((option) => {
+                  const isSelected = selectedDateFormat === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      disabled={isUpdating}
+                      onClick={() => {
+                        setSelectedDateFormat(option.value);
+                        setDateFeedback(null);
+                        setDateSaveError(null);
+                      }}
+                      className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
+                        isSelected
+                          ? 'border-monei-lime bg-monei-lime/12 text-monei-text ring-1 ring-monei-lime/35'
+                          : 'border-monei-border bg-monei-surface text-monei-text hover:border-monei-border-strong hover:bg-monei-elevated'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-semibold text-monei-text">{option.label}</p>
+                        <p className="text-xs text-monei-muted">{option.description}</p>
+                      </div>
+                      <span className="shrink-0 rounded-xl border border-white/10 bg-monei-elevated px-2.5 py-1 text-xs font-bold tabular-nums text-monei-lime">
+                        {formatIsoDate('2026-12-15', option.value)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleSaveDateFormat()}
+                disabled={isUpdating || !hasUnsavedDateFormat}
+                className="monei-btn-primary mt-5 min-h-11 w-full px-4 py-3 text-base"
+              >
+                {isUpdating ? 'Guardando formato…' : 'Guardar formato de fecha'}
+              </button>
+            </section>
+
+            <section className="monei-card p-5">
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-monei-text">Día de inicio del mes</h2>
+                <p className="text-sm text-monei-muted">
+                  Alinea tus reportes con tu ciclo de pago eligiendo un día entre 1 y 28.
+                </p>
+              </div>
+
+              {monthStartFeedback ? (
+                <div
+                  role="status"
+                  className="mt-4 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm text-monei-income"
+                >
+                  {monthStartFeedback}
+                </div>
+              ) : null}
+
+              {monthStartSaveError ? (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
+                >
+                  {monthStartSaveError}
+                </div>
+              ) : null}
+
+              <div className="mt-4 space-y-1.5">
+                <label
+                  htmlFor="month-start-day"
+                  className="block text-sm font-medium text-monei-text"
+                >
+                  Día del mes en que empieza tu período
+                </label>
+                <select
+                  id="month-start-day"
+                  value={selectedMonthStartDay}
+                  disabled={isUpdating}
+                  onChange={(event) => {
+                    setSelectedMonthStartDay(Number(event.target.value));
+                    setMonthStartFeedback(null);
+                    setMonthStartSaveError(null);
+                  }}
+                  className="monei-input min-h-11 px-3.5 py-2.5 text-base"
+                >
+                  {MONTH_START_DAYS.map((day) => (
+                    <option key={day} value={day}>
+                      Día {day}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-monei-border bg-monei-elevated/60 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-monei-muted">
+                  Período actual con día {selectedMonthStartDay}
+                </p>
+                <p className="mt-1.5 text-base font-bold text-monei-lime">
+                  {previewPeriodRange}
+                </p>
+                <p className="mt-1 text-xs text-monei-muted">
+                  Cambiar este día no modifica tus movimientos; solo define cómo se agrupan en los
+                  reportes.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleSaveMonthStartDay()}
+                disabled={isUpdating || !hasUnsavedMonthStartDay}
+                className="monei-btn-primary mt-5 min-h-11 w-full px-4 py-3 text-base"
+              >
+                {isUpdating ? 'Guardando día…' : 'Guardar día de inicio'}
               </button>
             </section>
           </div>

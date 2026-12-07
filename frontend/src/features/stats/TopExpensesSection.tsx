@@ -37,6 +37,7 @@ export function TopExpensesSection({
 }: TopExpensesSectionProps) {
   const settings = useOptionalSettings();
   const resolvedCurrency = currency ?? settings?.mainCurrency ?? 'COP';
+  const dateFormat = settings?.dateFormat ?? 'DD/MM/YYYY';
   const topExpensesQuery = useQuery({
     queryKey: [...STATS_QUERY_KEY, 'top-expenses', month],
     queryFn: () => getTopExpenses(month),
@@ -117,7 +118,7 @@ export function TopExpensesSection({
                   : item.categoryName;
                 const trimmedNote = item.note?.trim() ?? '';
                 const primaryLabel = trimmedNote.length > 0 ? trimmedNote : categoryDisplay;
-                const formattedDate = formatShortTransactionDate(item.occurredOn);
+                const formattedDate = formatShortTransactionDate(item.occurredOn, dateFormat);
                 const secondaryLabel =
                   trimmedNote.length > 0
                     ? `${categoryDisplay} · ${item.accountName} · ${formattedDate}`

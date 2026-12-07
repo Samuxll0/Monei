@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, type ReactNode } from 'react';
+import { formatIsoDate } from '../../shared/date/formatDate';
 import { formatMoney } from '../../shared/money/formatMoney';
 import type { CurrencyCode } from '../accounts/accountsApi';
 import { useAuth } from '../auth/useAuth';
+import { STATS_QUERY_KEY } from '../stats/statsApi';
 import {
+  type DateFormatOption,
   getUserSettings,
   SETTINGS_QUERY_KEY,
   updateUserSettings,
@@ -26,6 +29,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     mutationFn: updateUserSettings,
     onSuccess: (updated) => {
       queryClient.setQueryData(SETTINGS_QUERY_KEY, updated);
+      void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
 
@@ -38,6 +42,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   );
 
   const mainCurrency: CurrencyCode = settingsQuery.data?.mainCurrency ?? 'COP';
+  const dateFormat: DateFormatOption = settingsQuery.data?.dateFormat ?? 'DD/MM/YYYY';
+  const monthStartDay: number = settingsQuery.data?.monthStartDay ?? 1;
 
   const formatAmount = useCallback(
     (amount: number | string, currencyOverride?: CurrencyCode): string =>
@@ -45,10 +51,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     [mainCurrency],
   );
 
+  const formatDate = useCallback(
+    (isoDate: string, formatOverride?: DateFormatOption): string =>
+      formatIsoDate(isoDate, formatOverride ?? dateFormat),
+    [dateFormat],
+  );
+
   const value = useMemo<SettingsContextValue>(
     () => ({
       settings: settingsQuery.data ?? null,
       mainCurrency,
+      dateFormat,
+      monthStartDay,
       isLoading: isAuthenticated && settingsQuery.isLoading,
       isError: isAuthenticated && settingsQuery.isError,
       isFetching: settingsQuery.isFetching,
@@ -57,6 +71,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       updateSettings,
       isUpdating: updateMutation.isPending,
       formatAmount,
+      formatDate,
     }),
     [
       settingsQuery.data,
@@ -66,10 +81,13 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       settingsQuery.error,
       isAuthenticated,
       mainCurrency,
+      dateFormat,
+      monthStartDay,
       refetch,
       updateSettings,
       updateMutation.isPending,
       formatAmount,
+      formatDate,
     ],
   );
 

@@ -16,10 +16,18 @@ export interface UserSettings {
 
 export interface UpdateSettingsPayload {
   mainCurrency?: CurrencyCode;
+  dateFormat?: DateFormatOption;
+  monthStartDay?: number;
 }
 
 export interface CurrencyOption {
   code: CurrencyCode;
+  label: string;
+  description: string;
+}
+
+export interface DateFormatChoice {
+  value: DateFormatOption;
   label: string;
   description: string;
 }
@@ -41,6 +49,29 @@ export const CURRENCY_OPTIONS: readonly CurrencyOption[] = [
     description: 'Muestra tus montos con formato en euros.',
   },
 ] as const;
+
+export const DATE_FORMAT_OPTIONS: readonly DateFormatChoice[] = [
+  {
+    value: 'DD/MM/YYYY',
+    label: 'Día / Mes / Año',
+    description: 'Formato tradicional en español (DD/MM/YYYY).',
+  },
+  {
+    value: 'MM/DD/YYYY',
+    label: 'Mes / Día / Año',
+    description: 'Formato con el mes primero (MM/DD/YYYY).',
+  },
+  {
+    value: 'YYYY-MM-DD',
+    label: 'Año - Mes - Día',
+    description: 'Formato numérico ISO ordenado (YYYY-MM-DD).',
+  },
+] as const;
+
+export const MONTH_START_DAYS: readonly number[] = Array.from(
+  { length: 28 },
+  (_, index) => index + 1,
+);
 
 export function getUserSettings(): Promise<UserSettings> {
   return apiFetch<UserSettings>('/api/v1/settings');

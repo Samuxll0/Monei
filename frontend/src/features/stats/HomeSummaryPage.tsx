@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
@@ -13,9 +13,9 @@ import { TopExpensesSection } from './TopExpensesSection';
 import {
   compareYearMonths,
   formatPeriodRange,
-  getCalendarPeriodForMonth,
-  getCurrentBogotaMonth,
+  getCurrentFinancialBogotaMonth,
   getMonthlySummary,
+  getPeriodForMonth,
   shiftYearMonth,
   STATS_QUERY_KEY,
 } from './statsApi';
@@ -29,8 +29,18 @@ function getSummaryErrorMessage(error: unknown): string {
 
 export function HomeSummaryPage() {
   const settings = useOptionalSettings();
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentBogotaMonth());
-  const currentMonth = getCurrentBogotaMonth();
+  const monthStartDay = settings?.monthStartDay ?? 1;
+  const currentMonth = getCurrentFinancialBogotaMonth(monthStartDay);
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => currentMonth);
+  const prevStartDayRef = useRef(monthStartDay);
+
+  useEffect(() => {
+    if (prevStartDayRef.current !== monthStartDay) {
+      prevStartDayRef.current = monthStartDay;
+      setSelectedMonth(getCurrentFinancialBogotaMonth(monthStartDay));
+    }
+  }, [monthStartDay]);
+
   const canGoNext = compareYearMonths(selectedMonth, currentMonth) < 0;
 
   const summaryQuery = useQuery({
@@ -44,7 +54,7 @@ export function HomeSummaryPage() {
 
   const handleNextMonth = () => {
     setSelectedMonth((prev) => {
-      if (compareYearMonths(prev, getCurrentBogotaMonth()) >= 0) {
+      if (compareYearMonths(prev, getCurrentFinancialBogotaMonth(monthStartDay)) >= 0) {
         return prev;
       }
       return shiftYearMonth(prev, 1);
@@ -52,7 +62,7 @@ export function HomeSummaryPage() {
   };
 
   const summary = summaryQuery.data;
-  const fallbackPeriod = getCalendarPeriodForMonth(selectedMonth);
+  const fallbackPeriod = getPeriodForMonth(selectedMonth, monthStartDay);
   const periodStart = summary?.periodStart ?? fallbackPeriod.periodStart;
   const periodEnd = summary?.periodEnd ?? fallbackPeriod.periodEnd;
   const currency = settings?.mainCurrency ?? summary?.currency ?? 'COP';

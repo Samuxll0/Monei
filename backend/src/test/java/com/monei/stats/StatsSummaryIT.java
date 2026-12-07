@@ -7,16 +7,24 @@ import com.monei.accounts.dto.AccountResponse;
 import com.monei.categories.dto.CategoryResponse;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiErrorResponse;
+import com.monei.stats.dto.ExpenseByCategoryItemResponse;
 import com.monei.stats.dto.MonthlySummaryResponse;
+import com.monei.stats.dto.TopExpensesResponse;
 import com.monei.transactions.dto.PagedTransactionsResponse;
 import com.monei.transactions.dto.TransactionResponse;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -25,6 +33,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 class StatsSummaryIT extends AbstractTwoUserIntegrationTest {
+
+    @LocalServerPort
+    private int port;
+
+    private final HttpClient httpClient = HttpClient.newHttpClient();
 
     @BeforeEach
     void setUp() {
@@ -280,6 +293,121 @@ class StatsSummaryIT extends AbstractTwoUserIntegrationTest {
             assertThat(response.getBody().code()).isEqualTo("VALIDATION_ERROR");
             assertThat(response.getBody().details()).isNotEmpty();
         }
+    }
+
+    @Test
+    void respectsCustomMonthStartDayCrossingYearAndMatchesFilteredTransactions() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+        TestUserSession userB = createAuthenticatedUser("Luis Pérez", "luis@mail.com", "ClaveSegura456");
+
+        HttpResponse<String> patchSettings = patchSettings(userA.accessToken(), "{\"monthStartDay\":15}");
+        assertThat(patchSettings.statusCode()).isEqualTo(200);
+
+        Long cashA = createAccount(userA.accessToken(), "Efectivo", "CASH", "500000.00");
+        Long bankA = createAccount(userA.accessToken(), "Banco", "BANK", "900000.00");
+        Long foodA = createCategory(userA.accessToken(), "Comida", "EXPENSE", "#F97316", "utensils");
+        Long salaryA = createCategory(userA.accessToken(), "Salario", "INCOME", "#10B981", "briefcase");
+
+        // Fuera del período diciembre (14 dic)
+        createTransaction(userA.accessToken(), Map.of(
+                "type", "EXPENSE",
+                "amount", new BigDecimal("25000.00"),
+                "accountId", cashA,
+                "categoryId", foodA,
+                "occurredOn", "2026-12-14",
+                "note", "Antes del inicio"));
+
+        // Borde inicio período diciembre (15 dic)
+        createTransaction(userA.accessToken(), Map.of(
+                "type", "INCOME",
+                "amount", new BigDecimal("800000.00"),
+                "accountId", bankA,
+                "categoryId", salaryA,
+                "occurredOn", "2026-12-15",
+                "note", "Salario inicio periodo"));
+
+        // Transferencia dentro del período (excluida)
+        createTransaction(userA.accessToken(), Map.of(
+                "type", "TRANSFER",
+                "amount", new BigDecimal("100000.00"),
+                "accountId", bankA,
+                "toAccountId", cashA,
+                "occurredOn", "2026-12-20",
+                "note", "Transferencia excluida"));
+
+        // Borde fin período diciembre en enero (14 ene)
+        createTransaction(userA.accessToken(), Map.of(
+                "type", "EXPENSE",
+                "amount", new BigDecimal("65000.50"),
+                "accountId", cashA,
+                "categoryId", foodA,
+                "occurredOn", "2027-01-14",
+                "note", "Gasto 14 enero"));
+
+        // Fuera del período diciembre (15 ene)
+        createTransaction(userA.accessToken(), Map.of(
+                "type", "EXPENSE",
+                "amount", new BigDecimal("90000.00"),
+                "accountId", cashA,
+                "categoryId", foodA,
+                "occurredOn", "2027-01-15",
+                "note", "Periodo enero"));
+
+        MonthlySummaryResponse summaryA = getSummary(userA.accessToken(), "month=2026-12").getBody();
+        assertThat(summaryA).isNotNull();
+        assertThat(summaryA.periodStart()).isEqualTo(LocalDate.of(2026, 12, 15));
+        assertThat(summaryA.periodEnd()).isEqualTo(LocalDate.of(2027, 1, 14));
+        assertThat(summaryA.income()).isEqualByComparingTo("800000.00");
+        assertThat(summaryA.expense()).isEqualByComparingTo("65000.50");
+        assertThat(summaryA.balance()).isEqualByComparingTo("734999.50");
+
+        ResponseEntity<PagedTransactionsResponse> filtered = restTemplate.exchange(
+                "/api/v1/transactions?from=2026-12-15&to=2027-01-14",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(userA)),
+                PagedTransactionsResponse.class);
+        assertThat(filtered.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(filtered.getBody()).isNotNull();
+        assertThat(filtered.getBody().totals().income()).isEqualByComparingTo(summaryA.income());
+        assertThat(filtered.getBody().totals().expense()).isEqualByComparingTo(summaryA.expense());
+        assertThat(filtered.getBody().totals().net()).isEqualByComparingTo(summaryA.balance());
+
+        ResponseEntity<ExpenseByCategoryItemResponse[]> byCategory = restTemplate.exchange(
+                "/api/v1/stats/expenses-by-category?month=2026-12",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(userA)),
+                ExpenseByCategoryItemResponse[].class);
+        assertThat(byCategory.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(byCategory.getBody()).hasSize(1);
+        assertThat(byCategory.getBody()[0].amount()).isEqualByComparingTo("65000.50");
+
+        ResponseEntity<TopExpensesResponse> topExpenses = restTemplate.exchange(
+                "/api/v1/stats/top-expenses?month=2026-12",
+                HttpMethod.GET,
+                new HttpEntity<>(bearerHeaders(userA)),
+                TopExpensesResponse.class);
+        assertThat(topExpenses.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(topExpenses.getBody()).isNotNull();
+        assertThat(topExpenses.getBody().topTransactions()).hasSize(1);
+        assertThat(topExpenses.getBody().topTransactions().getFirst().occurredOn())
+                .isEqualTo(LocalDate.of(2027, 1, 14));
+
+        // Usuario B mantiene día de inicio 1 (calendario 1 dic - 31 dic)
+        MonthlySummaryResponse summaryB = getSummary(userB.accessToken(), "month=2026-12").getBody();
+        assertThat(summaryB).isNotNull();
+        assertThat(summaryB.periodStart()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(summaryB.periodEnd()).isEqualTo(LocalDate.of(2026, 12, 31));
+    }
+
+    private HttpResponse<String> patchSettings(String accessToken, String jsonBody) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + port + "/api/v1/settings"))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .header(HttpHeaders.CONTENT_TYPE, "application/json")
+                .header(HttpHeaders.ACCEPT, "application/json")
+                .method("PATCH", HttpRequest.BodyPublishers.ofString(jsonBody))
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private ResponseEntity<MonthlySummaryResponse> getSummary(String token, String query) {

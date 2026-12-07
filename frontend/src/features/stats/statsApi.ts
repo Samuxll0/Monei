@@ -1,4 +1,9 @@
 import { apiFetch } from '../../shared/api/httpClient';
+import {
+  formatPeriodRangeShort,
+  getCurrentFinancialBogotaMonth,
+  getPeriodForMonth,
+} from '../../shared/date/formatDate';
 import { type CurrencyCode } from '../accounts/accountsApi';
 
 export const STATS_QUERY_KEY = ['stats'] as const;
@@ -148,16 +153,10 @@ export function formatMonthLabel(yearMonth: string): string {
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
-function formatIsoToShort(isoDate: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
-  if (!match) {
-    return isoDate;
-  }
-  return `${match[3]}/${match[2]}/${match[1]}`;
-}
+export { getCurrentFinancialBogotaMonth, getPeriodForMonth };
 
 export function formatPeriodRange(periodStart: string, periodEnd: string): string {
-  return `${formatIsoToShort(periodStart)} – ${formatIsoToShort(periodEnd)}`;
+  return formatPeriodRangeShort(periodStart, periodEnd);
 }
 
 export async function getMonthlySummary(month?: string): Promise<MonthlySummaryResponse> {

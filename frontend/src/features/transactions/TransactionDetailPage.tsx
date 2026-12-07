@@ -74,6 +74,7 @@ function getDeleteErrorMessage(error: unknown): string {
 
 export function TransactionDetailPage() {
   const settings = useOptionalSettings();
+  const dateFormat = settings?.dateFormat ?? 'DD/MM/YYYY';
   const { id: idParam } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -251,7 +252,7 @@ export function TransactionDetailPage() {
                             {typeMeta.label}
                           </span>
                           <p className="text-xs text-monei-text/75">
-                            {formatShortTransactionDate(tx.occurredOn)} · {displayCurrency}
+                            {formatShortTransactionDate(tx.occurredOn, dateFormat)} · {displayCurrency}
                           </p>
                         </div>
                       </div>
@@ -273,7 +274,7 @@ export function TransactionDetailPage() {
                       <div className="flex items-start justify-between gap-4 py-3 first:pt-0">
                         <dt className="text-monei-muted">Fecha</dt>
                         <dd className="text-right font-medium text-monei-text">
-                          {formatDayHeading(tx.occurredOn)} ({formatShortTransactionDate(tx.occurredOn)})
+                          {formatDayHeading(tx.occurredOn)} ({formatShortTransactionDate(tx.occurredOn, dateFormat)})
                         </dd>
                       </div>
 

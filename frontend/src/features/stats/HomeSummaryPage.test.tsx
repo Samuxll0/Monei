@@ -379,4 +379,42 @@ describe('HomeSummaryPage (HU-7.1)', () => {
     });
     expect(screen.getByText(/60\.000/)).toBeInTheDocument();
   });
+
+  it('muestra el rango real del período cuando empieza en día distinto de 1 (HU-8.2)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.startsWith('/api/v1/stats/expenses-by-category')) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.startsWith('/api/v1/stats/monthly-trend')) {
+        return buildEmptyTrendResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/comparison')) {
+        return buildEmptyComparisonResponse('2026-12');
+      }
+      if (url.startsWith('/api/v1/stats/top-expenses')) {
+        return buildEmptyTopExpensesResponse();
+      }
+      return new Response(
+        JSON.stringify({
+          periodStart: '2026-12-15',
+          periodEnd: '2027-01-14',
+          income: 300000,
+          expense: 100000,
+          balance: 200000,
+          currency: 'COP',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    });
+
+    renderHomeSummaryPage();
+
+    expect(await screen.findByText('15 dic – 14 ene')).toBeInTheDocument();
+    const listLink = screen.getByRole('link', { name: 'Ver movimientos de este mes' });
+    expect(listLink).toHaveAttribute('href', '/movimientos?from=2026-12-15&to=2027-01-14');
+  });
 });

@@ -102,4 +102,68 @@ class PeriodResolverTest {
         assertThatThrownBy(() -> resolver.resolveLastMonths(1L, YearMonth.of(2026, 12), 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void resolvesPeriodsWithStartDays1_15And28IncludingYearBoundaryAndLeapYears() {
+        PeriodResolver startDay15 = new PeriodResolver(
+                Clock.fixed(Instant.parse("2026-12-10T15:00:00Z"), ZoneOffset.UTC),
+                userId -> userId == 1L ? 15 : 28);
+
+        // Con día 15 y fecha 2026-12-10 en Bogotá, el mes financiero vigente es noviembre (15 nov - 14 dic)
+        assertThat(startDay15.currentMonth(1L)).isEqualTo(YearMonth.of(2026, 11));
+        DatePeriod currentFinancial = startDay15.resolveMonth(1L, null);
+        assertThat(currentFinancial.month()).isEqualTo(YearMonth.of(2026, 11));
+        assertThat(currentFinancial.start()).isEqualTo(LocalDate.of(2026, 11, 15));
+        assertThat(currentFinancial.end()).isEqualTo(LocalDate.of(2026, 12, 14));
+
+        // Cruce de año para diciembre (15 dic 2026 - 14 ene 2027)
+        DatePeriod decemberDay15 = startDay15.resolveMonth(1L, YearMonth.of(2026, 12));
+        assertThat(decemberDay15.start()).isEqualTo(LocalDate.of(2026, 12, 15));
+        assertThat(decemberDay15.end()).isEqualTo(LocalDate.of(2027, 1, 14));
+
+        // Bisiesto vs no bisiesto con día 15
+        DatePeriod nonLeapFeb15 = startDay15.resolveMonth(1L, YearMonth.of(2026, 2));
+        assertThat(nonLeapFeb15.start()).isEqualTo(LocalDate.of(2026, 2, 15));
+        assertThat(nonLeapFeb15.end()).isEqualTo(LocalDate.of(2026, 3, 14));
+
+        DatePeriod leapFeb15 = startDay15.resolveMonth(1L, YearMonth.of(2024, 2));
+        assertThat(leapFeb15.start()).isEqualTo(LocalDate.of(2024, 2, 15));
+        assertThat(leapFeb15.end()).isEqualTo(LocalDate.of(2024, 3, 14));
+
+        // Día 28 en diciembre y febrero (bisiesto y no bisiesto)
+        DatePeriod decemberDay28 = startDay15.resolveMonth(2L, YearMonth.of(2026, 12));
+        assertThat(decemberDay28.start()).isEqualTo(LocalDate.of(2026, 12, 28));
+        assertThat(decemberDay28.end()).isEqualTo(LocalDate.of(2027, 1, 27));
+
+        DatePeriod nonLeapFeb28 = startDay15.resolveMonth(2L, YearMonth.of(2026, 2));
+        assertThat(nonLeapFeb28.start()).isEqualTo(LocalDate.of(2026, 2, 28));
+        assertThat(nonLeapFeb28.end()).isEqualTo(LocalDate.of(2026, 3, 27));
+
+        DatePeriod leapFeb28 = startDay15.resolveMonth(2L, YearMonth.of(2024, 2));
+        assertThat(leapFeb28.start()).isEqualTo(LocalDate.of(2024, 2, 28));
+        assertThat(leapFeb28.end()).isEqualTo(LocalDate.of(2024, 3, 27));
+
+        // Ventana de 6 meses terminando en febrero 2026 con día 15
+        List<DatePeriod> windowDay15 = startDay15.resolveLastMonths(1L, YearMonth.of(2026, 2), 6);
+        assertThat(windowDay15).hasSize(6);
+        assertThat(windowDay15.getFirst().start()).isEqualTo(LocalDate.of(2025, 9, 15));
+        assertThat(windowDay15.getFirst().end()).isEqualTo(LocalDate.of(2025, 10, 14));
+        assertThat(windowDay15.getLast().start()).isEqualTo(LocalDate.of(2026, 2, 15));
+        assertThat(windowDay15.getLast().end()).isEqualTo(LocalDate.of(2026, 3, 14));
+    }
+
+    @Test
+    void respectsAmericaBogotaBoundaryWhenCurrentDayMatchesMonthStartDay() {
+        // 2026-12-15T04:59:59Z es 2026-12-14T23:59:59-05:00 en Bogotá -> período noviembre
+        PeriodResolver justBeforeBoundary = new PeriodResolver(
+                Clock.fixed(Instant.parse("2026-12-15T04:59:59Z"), ZoneOffset.UTC),
+                userId -> 15);
+        assertThat(justBeforeBoundary.currentMonth(1L)).isEqualTo(YearMonth.of(2026, 11));
+
+        // 2026-12-15T05:00:00Z es 2026-12-15T00:00:00-05:00 en Bogotá -> período diciembre
+        PeriodResolver rightAtBoundary = new PeriodResolver(
+                Clock.fixed(Instant.parse("2026-12-15T05:00:00Z"), ZoneOffset.UTC),
+                userId -> 15);
+        assertThat(rightAtBoundary.currentMonth(1L)).isEqualTo(YearMonth.of(2026, 12));
+    }
 }

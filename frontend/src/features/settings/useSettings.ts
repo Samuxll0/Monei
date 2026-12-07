@@ -1,10 +1,12 @@
 import { createContext, useContext } from 'react';
 import type { CurrencyCode } from '../accounts/accountsApi';
-import type { UpdateSettingsPayload, UserSettings } from './settingsApi';
+import type { DateFormatOption, UpdateSettingsPayload, UserSettings } from './settingsApi';
 
 export interface SettingsContextValue {
   settings: UserSettings | null;
   mainCurrency: CurrencyCode;
+  dateFormat: DateFormatOption;
+  monthStartDay: number;
   isLoading: boolean;
   isError: boolean;
   isFetching: boolean;
@@ -13,6 +15,7 @@ export interface SettingsContextValue {
   updateSettings: (payload: UpdateSettingsPayload) => Promise<UserSettings>;
   isUpdating: boolean;
   formatAmount: (amount: number | string, currencyOverride?: CurrencyCode) => string;
+  formatDate: (isoDate: string, formatOverride?: DateFormatOption) => string;
 }
 
 export const SettingsContext = createContext<SettingsContextValue | null>(null);

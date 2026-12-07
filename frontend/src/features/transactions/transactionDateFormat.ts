@@ -1,3 +1,5 @@
+import { formatIsoDate } from '../../shared/date/formatDate';
+import type { DateFormatOption } from '../settings/settingsApi';
 import { getTodayBogotaDate, type TransactionItem } from './transactionsApi';
 
 export interface TransactionDayGroup {
@@ -50,14 +52,11 @@ function capitalizeFirst(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-export function formatShortTransactionDate(isoDate: string): string {
-  const parsed = parseIsoDate(isoDate);
-  if (!parsed) {
-    return isoDate;
-  }
-  const dd = String(parsed.day).padStart(2, '0');
-  const mm = String(parsed.month).padStart(2, '0');
-  return `${dd}/${mm}/${parsed.year}`;
+export function formatShortTransactionDate(
+  isoDate: string,
+  dateFormat: DateFormatOption = 'DD/MM/YYYY',
+): string {
+  return formatIsoDate(isoDate, dateFormat);
 }
 
 export function formatDayHeading(

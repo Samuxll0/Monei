@@ -73,6 +73,14 @@ public class UserSettings {
         this.mainCurrency = mainCurrency;
     }
 
+    public void changeDateFormat(String dateFormat) {
+        this.dateFormat = dateFormat;
+    }
+
+    public void changeMonthStartDay(int monthStartDay) {
+        this.monthStartDay = (byte) monthStartDay;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
