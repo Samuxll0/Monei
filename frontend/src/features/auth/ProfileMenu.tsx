@@ -72,7 +72,7 @@ export function ProfileMenu() {
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label="Menú de perfil"
-        className="inline-flex min-h-11 max-w-48 items-center gap-2 rounded-full border border-white/10 bg-monei-surface px-2.5 py-1.5 text-sm font-semibold text-monei-text transition hover:bg-monei-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+        className="inline-flex min-h-11 max-w-48 items-center gap-2 rounded-full border border-monei-border-strong bg-monei-surface px-2.5 py-1.5 text-sm font-semibold text-monei-text transition hover:bg-monei-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
       >
         <span
           aria-hidden="true"
@@ -92,7 +92,7 @@ export function ProfileMenu() {
           aria-label="Opciones de cuenta"
           className="monei-card-elevated absolute right-0 z-20 mt-2 w-64 max-w-[calc(100vw-2rem)] p-3"
         >
-          <div className="flex items-center gap-3 border-b border-white/8 px-2 pb-3">
+          <div className="flex items-center gap-3 border-b border-monei-border px-2 pb-3">
             <span
               aria-hidden="true"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-monei-lime/45 bg-monei-forest text-sm font-bold text-monei-lime"
@@ -110,7 +110,7 @@ export function ProfileMenu() {
               to="/cuentas"
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-monei-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
             >
               <svg
                 aria-hidden="true"
@@ -131,7 +131,7 @@ export function ProfileMenu() {
               to="/categorias"
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-monei-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
             >
               <svg
                 aria-hidden="true"
@@ -152,7 +152,7 @@ export function ProfileMenu() {
               to="/perfil"
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-monei-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
             >
               <svg
                 aria-hidden="true"
@@ -173,7 +173,7 @@ export function ProfileMenu() {
               to="/configuracion"
               role="menuitem"
               onClick={() => setIsOpen(false)}
-              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-white/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-monei-text transition hover:bg-monei-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
             >
               <svg
                 aria-hidden="true"

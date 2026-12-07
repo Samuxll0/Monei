@@ -90,7 +90,7 @@ export function LoginPage() {
           <div className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-monei-on-lime shadow-[var(--monei-shadow-lime)]"
             >
               M
             </span>
@@ -108,7 +108,7 @@ export function LoginPage() {
           {unverifiedEmail ? (
             <div
               role="alert"
-              className="mb-4 space-y-3 rounded-2xl border border-amber-400/35 bg-amber-400/12 px-4 py-3.5 text-sm text-amber-200"
+              className="mb-4 space-y-3 rounded-2xl border border-amber-600/35 bg-amber-500/12 px-4 py-3.5 text-sm text-amber-950 dark:border-amber-400/35 dark:bg-amber-400/12 dark:text-amber-200"
             >
               <p className="font-semibold">Tu cuenta aún no está verificada.</p>
               <p>
@@ -120,7 +120,7 @@ export function LoginPage() {
                 type="button"
                 onClick={() => void handleResend()}
                 disabled={isResending}
-                className="min-h-11 w-full rounded-2xl border border-amber-400/45 bg-amber-400/15 px-4 py-2.5 text-sm font-semibold text-amber-100 transition hover:bg-amber-400/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime disabled:opacity-60"
+                className="min-h-11 w-full rounded-2xl border border-amber-600/45 bg-amber-500/15 px-4 py-2.5 text-sm font-semibold text-amber-950 transition hover:bg-amber-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime disabled:opacity-60 dark:border-amber-400/45 dark:bg-amber-400/15 dark:text-amber-100 dark:hover:bg-amber-400/25"
               >
                 {isResending ? 'Reenviando correo…' : 'Reenviar correo'}
               </button>

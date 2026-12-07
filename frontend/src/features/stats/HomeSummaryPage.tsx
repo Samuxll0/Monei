@@ -82,7 +82,7 @@ export function HomeSummaryPage() {
           }
         : {
             label: 'Sin diferencia',
-            className: 'border-white/15 bg-white/10 text-monei-text',
+            className: 'border-monei-border-strong bg-monei-elevated text-monei-text',
           }
     : null;
 

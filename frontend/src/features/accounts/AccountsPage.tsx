@@ -289,7 +289,7 @@ export function AccountsPage() {
                 {summary.hasMultipleCurrencies && summary.warning ? (
                   <p
                     role="note"
-                    className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/12 px-3.5 py-2.5 text-xs text-amber-200"
+                    className="mt-3 rounded-2xl border border-amber-600/35 bg-amber-500/12 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-400/30 dark:bg-amber-400/12 dark:text-amber-200"
                   >
                     {summary.warning}
                   </p>
@@ -388,7 +388,7 @@ export function AccountsPage() {
                               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
                                 isLime
                                   ? 'bg-[#0B0D0C]/12 text-[#0B0D0C]'
-                                  : 'bg-white/10 text-monei-lime'
+                                  : 'bg-monei-elevated/80 text-monei-lime'
                               }`}
                             >
                               <AccountTypeIcon type={account.type} className="h-6 w-6" />

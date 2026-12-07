@@ -75,7 +75,7 @@ function getComparisonBadge(
   return {
     label: '= 0,0 %',
     accessibleLabel: 'Sin cambio respecto al mes anterior',
-    badgeClassName: 'border-white/15 bg-white/10 text-monei-muted',
+    badgeClassName: 'border-monei-border-strong bg-monei-elevated text-monei-muted',
     amountClassName: 'text-monei-muted',
   };
 }

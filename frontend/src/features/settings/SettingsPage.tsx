@@ -21,7 +21,10 @@ import {
   DATE_FORMAT_OPTIONS,
   type DateFormatOption,
   MONTH_START_DAYS,
+  THEME_OPTIONS,
+  type ThemeOption,
 } from './settingsApi';
+import { applyThemeToDocument } from '../../shared/theme/theme';
 import { useSettings } from './useSettings';
 
 function getSettingsErrorMessage(error: unknown): string {
@@ -44,6 +47,7 @@ export function SettingsPage() {
     mainCurrency,
     dateFormat,
     monthStartDay,
+    theme,
     isLoading,
     isError,
     isFetching,
@@ -65,6 +69,10 @@ export function SettingsPage() {
   const [monthStartFeedback, setMonthStartFeedback] = useState<string | null>(null);
   const [monthStartSaveError, setMonthStartSaveError] = useState<string | null>(null);
 
+  const [selectedTheme, setSelectedTheme] = useState<ThemeOption>(theme);
+  const [themeFeedback, setThemeFeedback] = useState<string | null>(null);
+  const [themeSaveError, setThemeSaveError] = useState<string | null>(null);
+
   useEffect(() => {
     if (settings?.mainCurrency) {
       setSelectedCurrency(settings.mainCurrency);
@@ -83,6 +91,18 @@ export function SettingsPage() {
     }
   }, [settings?.monthStartDay]);
 
+  useEffect(() => {
+    if (settings?.theme) {
+      setSelectedTheme(settings.theme);
+    }
+  }, [settings?.theme]);
+
+  useEffect(() => {
+    return () => {
+      applyThemeToDocument(theme);
+    };
+  }, [theme]);
+
   const accountsQuery = useQuery({
     queryKey: ACCOUNTS_ARCHIVED_QUERY_KEY,
     queryFn: () => listAccounts(true),
@@ -98,6 +118,7 @@ export function SettingsPage() {
   const hasUnsavedCurrency = settings ? selectedCurrency !== settings.mainCurrency : false;
   const hasUnsavedDateFormat = settings ? selectedDateFormat !== settings.dateFormat : false;
   const hasUnsavedMonthStartDay = settings ? selectedMonthStartDay !== settings.monthStartDay : false;
+  const hasUnsavedTheme = settings ? selectedTheme !== settings.theme : false;
 
   const previewPeriodMonth = getCurrentFinancialBogotaMonth(selectedMonthStartDay);
   const previewPeriod = getPeriodForMonth(previewPeriodMonth, selectedMonthStartDay);
@@ -147,6 +168,21 @@ export function SettingsPage() {
     }
   };
 
+  const handleSaveTheme = async () => {
+    setThemeFeedback(null);
+    setThemeSaveError(null);
+    try {
+      const updated = await updateSettings({ theme: selectedTheme });
+      const label =
+        THEME_OPTIONS.find((option) => option.value === updated.theme)?.label ?? updated.theme;
+      setThemeFeedback(`Tu tema visual ahora es ${label}.`);
+    } catch (err) {
+      setThemeSaveError(
+        getSaveErrorMessage(err, 'No pudimos guardar tu tema visual. Intenta de nuevo.'),
+      );
+    }
+  };
+
   return (
     <main className="min-h-dvh bg-monei-bg text-monei-text">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-6 pb-28 sm:max-w-lg sm:pt-10">
@@ -160,7 +196,7 @@ export function SettingsPage() {
             </Link>
             <h1 className="text-2xl font-bold tracking-tight text-monei-text">Configuración</h1>
             <p className="text-sm text-monei-muted">
-              Personaliza tu moneda principal, el formato de fechas y el inicio de tu mes.
+              Personaliza tu moneda principal, formato de fechas, inicio del mes y tema visual.
             </p>
           </div>
           <ProfileMenu />
@@ -291,7 +327,7 @@ export function SettingsPage() {
               {hasOtherCurrencyAccounts ? (
                 <div
                   role="alert"
-                  className="mt-3 rounded-2xl border border-amber-400/35 bg-amber-400/12 px-4 py-3 text-xs leading-relaxed text-amber-100"
+                  className="mt-3 rounded-2xl border border-amber-600/35 bg-amber-500/12 px-4 py-3 text-xs leading-relaxed text-amber-950 dark:border-amber-400/35 dark:bg-amber-400/12 dark:text-amber-100"
                 >
                   Tienes {otherCurrencyAccounts.length}{' '}
                   {otherCurrencyAccounts.length === 1 ? 'cuenta' : 'cuentas'} en otra moneda. Sus
@@ -460,6 +496,101 @@ export function SettingsPage() {
                 className="monei-btn-primary mt-5 min-h-11 w-full px-4 py-3 text-base"
               >
                 {isUpdating ? 'Guardando día…' : 'Guardar día de inicio'}
+              </button>
+            </section>
+
+            <section className="monei-card p-5">
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-monei-text">Tema visual</h2>
+                <p className="text-sm text-monei-muted">
+                  Cambia entre claro, oscuro o automático según la preferencia de tu dispositivo.
+                </p>
+              </div>
+
+              {themeFeedback ? (
+                <div
+                  role="status"
+                  className="mt-4 rounded-2xl border border-monei-income/30 bg-monei-income/12 px-4 py-3 text-sm text-monei-income"
+                >
+                  {themeFeedback}
+                </div>
+              ) : null}
+
+              {themeSaveError ? (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
+                >
+                  {themeSaveError}
+                </div>
+              ) : null}
+
+              <div role="radiogroup" aria-label="Tema visual" className="mt-4 space-y-2.5">
+                {THEME_OPTIONS.map((option) => {
+                  const isSelected = selectedTheme === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      disabled={isUpdating}
+                      onClick={() => {
+                        setSelectedTheme(option.value);
+                        setThemeFeedback(null);
+                        setThemeSaveError(null);
+                        applyThemeToDocument(option.value);
+                      }}
+                      className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
+                        isSelected
+                          ? 'border-monei-lime bg-monei-lime/12 text-monei-text ring-1 ring-monei-lime/35'
+                          : 'border-monei-border bg-monei-surface text-monei-text hover:border-monei-border-strong hover:bg-monei-elevated'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-semibold text-monei-text">{option.label}</p>
+                        <p className="text-xs text-monei-muted">{option.description}</p>
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className={`h-5 w-5 shrink-0 rounded-full border-2 ${
+                          isSelected
+                            ? 'border-monei-lime bg-monei-lime'
+                            : 'border-monei-border-strong bg-monei-elevated'
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-monei-border bg-monei-elevated/60 p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-monei-muted">
+                  Contraste de ingresos y gastos
+                </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                  <MoneyText
+                    amount={150000}
+                    currency={mainCurrency}
+                    type="INCOME"
+                    className="text-sm font-bold"
+                  />
+                  <MoneyText
+                    amount={45000}
+                    currency={mainCurrency}
+                    type="EXPENSE"
+                    className="text-sm font-bold"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleSaveTheme()}
+                disabled={isUpdating || !hasUnsavedTheme}
+                className="monei-btn-primary mt-5 min-h-11 w-full px-4 py-3 text-base"
+              >
+                {isUpdating ? 'Guardando tema…' : 'Guardar tema'}
               </button>
             </section>
           </div>

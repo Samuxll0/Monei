@@ -18,6 +18,7 @@ export interface UpdateSettingsPayload {
   mainCurrency?: CurrencyCode;
   dateFormat?: DateFormatOption;
   monthStartDay?: number;
+  theme?: ThemeOption;
 }
 
 export interface CurrencyOption {
@@ -28,6 +29,12 @@ export interface CurrencyOption {
 
 export interface DateFormatChoice {
   value: DateFormatOption;
+  label: string;
+  description: string;
+}
+
+export interface ThemeChoice {
+  value: ThemeOption;
   label: string;
   description: string;
 }
@@ -65,6 +72,24 @@ export const DATE_FORMAT_OPTIONS: readonly DateFormatChoice[] = [
     value: 'YYYY-MM-DD',
     label: 'Año - Mes - Día',
     description: 'Formato numérico ISO ordenado (YYYY-MM-DD).',
+  },
+] as const;
+
+export const THEME_OPTIONS: readonly ThemeChoice[] = [
+  {
+    value: 'LIGHT',
+    label: 'Claro',
+    description: 'Fondo luminoso ideal para usar de día.',
+  },
+  {
+    value: 'DARK',
+    label: 'Oscuro',
+    description: 'Superficies oscuras de alto contraste.',
+  },
+  {
+    value: 'SYSTEM',
+    label: 'Automático (sistema)',
+    description: 'Sigue la apariencia clara u oscura de tu dispositivo.',
   },
 ] as const;
 

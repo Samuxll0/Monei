@@ -45,7 +45,7 @@ export function ForgotPasswordPage() {
           <div className="flex items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]"
+              className="flex h-10 w-10 items-center justify-center rounded-2xl bg-monei-lime text-base font-extrabold text-monei-on-lime shadow-[var(--monei-shadow-lime)]"
             >
               M
             </span>

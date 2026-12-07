@@ -81,6 +81,10 @@ public class UserSettings {
         this.monthStartDay = (byte) monthStartDay;
     }
 
+    public void changeTheme(ThemeOption theme) {
+        this.theme = theme;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

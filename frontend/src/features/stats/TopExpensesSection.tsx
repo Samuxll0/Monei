@@ -131,12 +131,12 @@ export function TopExpensesSection({
                       className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-monei-border bg-monei-elevated/60 px-3.5 py-2.5 transition hover:border-monei-border-strong hover:bg-monei-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/8 text-xs font-bold tabular-nums text-monei-muted">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-monei-border text-xs font-bold tabular-nums text-monei-muted">
                           {index + 1}
                         </span>
                         <span
                           aria-hidden="true"
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-monei-border"
                           style={{
                             backgroundColor: `${item.categoryColor}22`,
                             color: item.categoryColor,
@@ -202,7 +202,7 @@ export function TopExpensesSection({
                       className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-monei-border bg-monei-elevated/60 px-3.5 py-2.5 transition hover:border-monei-border-strong hover:bg-monei-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/8 text-xs font-bold tabular-nums text-monei-muted">
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-monei-border text-xs font-bold tabular-nums text-monei-muted">
                           {index + 1}
                         </span>
                         <span

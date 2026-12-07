@@ -18,7 +18,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/8 bg-monei-surface/95 backdrop-blur-md"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-monei-border bg-monei-surface/95 backdrop-blur-md"
     >
       <div className="mx-auto grid w-full max-w-md grid-cols-5 items-end px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:max-w-lg md:max-w-2xl">
         <Link
@@ -74,7 +74,7 @@ export function BottomNav() {
             to="/movimientos/nuevo"
             aria-label="Registrar movimiento"
             title="Registrar movimiento"
-            className="-mt-6 inline-flex h-14 w-14 items-center justify-center rounded-[18px] bg-monei-lime text-monei-bg shadow-[var(--monei-shadow-lime)] ring-4 ring-monei-bg transition hover:bg-monei-lime-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+            className="-mt-6 inline-flex h-14 w-14 items-center justify-center rounded-[18px] bg-monei-lime text-monei-on-lime shadow-[var(--monei-shadow-lime)] ring-4 ring-monei-bg transition hover:bg-monei-lime-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
           >
             <svg
               aria-hidden="true"

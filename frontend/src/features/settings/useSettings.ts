@@ -1,12 +1,13 @@
 import { createContext, useContext } from 'react';
 import type { CurrencyCode } from '../accounts/accountsApi';
-import type { DateFormatOption, UpdateSettingsPayload, UserSettings } from './settingsApi';
+import type { DateFormatOption, ThemeOption, UpdateSettingsPayload, UserSettings } from './settingsApi';
 
 export interface SettingsContextValue {
   settings: UserSettings | null;
   mainCurrency: CurrencyCode;
   dateFormat: DateFormatOption;
   monthStartDay: number;
+  theme: ThemeOption;
   isLoading: boolean;
   isError: boolean;
   isFetching: boolean;

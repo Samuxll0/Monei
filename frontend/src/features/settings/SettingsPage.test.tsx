@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,8 +68,10 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
   });
 
   afterEach(() => {
+    cleanup();
     clearAuthSessionState();
     clearAuthApiCache();
+    document.documentElement.classList.remove('dark');
     vi.restoreAllMocks();
   });
 
@@ -486,5 +488,143 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
         screen.getByText(/Tu mes financiero ahora empieza el día 15\./i),
       ).toBeInTheDocument();
     });
+  });
+
+  it('cambia entre tema claro, oscuro y automático actualizando la clase del documento y monei-theme (HU-8.3)', async () => {
+    const user = userEvent.setup();
+    let currentTheme: 'LIGHT' | 'DARK' | 'SYSTEM' = 'SYSTEM';
+    let systemDark = true;
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      configurable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: systemDark,
+        media: query,
+        onchange: null,
+        addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => {
+          listeners.add(listener);
+        },
+        removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => {
+          listeners.delete(listener);
+        },
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const method = init?.method ?? 'GET';
+
+      if (url === '/api/v1/auth/refresh') {
+        return new Response(JSON.stringify({ accessToken: 'jwt-activo' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/users/me') {
+        return new Response(
+          JSON.stringify({
+            id: 1,
+            name: 'Ana Gómez',
+            email: 'ana@mail.com',
+            status: 'ACTIVE',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/settings' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            mainCurrency: 'COP',
+            dateFormat: 'DD/MM/YYYY',
+            monthStartDay: 1,
+            theme: currentTheme,
+            onboardingCompleted: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/settings' && method === 'PATCH') {
+        const body = JSON.parse(String(init?.body)) as { theme?: 'LIGHT' | 'DARK' | 'SYSTEM' };
+        if (body.theme) {
+          currentTheme = body.theme;
+        }
+        return new Response(
+          JSON.stringify({
+            mainCurrency: 'COP',
+            dateFormat: 'DD/MM/YYYY',
+            monthStartDay: 1,
+            theme: currentTheme,
+            onboardingCompleted: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts?includeArchived=true') {
+        return new Response(
+          JSON.stringify({
+            accounts: [],
+            summary: {
+              totalBalance: 0,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderSettingsFlow();
+
+    const systemRadio = await screen.findByRole('radio', { name: /Automático \(sistema\)/i });
+    expect(systemRadio).toHaveAttribute('aria-checked', 'true');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    const lightRadio = screen.getByRole('radio', { name: /^Claro/i });
+    await user.click(lightRadio);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Guardar tema' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/Tu tema visual ahora es Claro\./i);
+    });
+    expect(localStorage.getItem('monei-theme')).toBe('LIGHT');
+    expect(Object.keys(localStorage)).toEqual(['monei-theme']);
+
+    const darkRadio = screen.getByRole('radio', { name: /^Oscuro/i });
+    await user.click(darkRadio);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Guardar tema' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/Tu tema visual ahora es Oscuro\./i);
+    });
+    expect(localStorage.getItem('monei-theme')).toBe('DARK');
+
+    systemDark = false;
+    await user.click(systemRadio);
+    await user.click(screen.getByRole('button', { name: 'Guardar tema' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(
+        /Tu tema visual ahora es Automático \(sistema\)\./i,
+      );
+    });
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(localStorage.getItem('monei-theme')).toBe('SYSTEM');
+
+    // Simula cambio del sistema operativo en modo automático
+    systemDark = true;
+    for (const listener of listeners) {
+      listener({ matches: true } as MediaQueryListEvent);
+    }
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    document.documentElement.classList.remove('dark');
   });
 });

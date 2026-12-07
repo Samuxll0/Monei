@@ -1,22 +1,48 @@
 @import "tailwindcss";
 
-@theme {
-  --color-monei-bg: #0b0d0c;
-  --color-monei-surface: #151918;
-  --color-monei-elevated: #1d2321;
-  --color-monei-forest: #1b3a2b;
-  --color-monei-navy: #16283d;
-  --color-monei-lime: #cde55a;
-  --color-monei-lime-hover: #d8ee70;
-  --color-monei-text: #f2f4ec;
-  --color-monei-muted: #9aa39c;
-  --color-monei-income: #4ade80;
-  --color-monei-expense: #f87171;
-  --color-monei-border: rgba(255, 255, 255, 0.08);
-  --color-monei-border-strong: rgba(255, 255, 255, 0.14);
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-monei-bg: var(--monei-bg);
+  --color-monei-surface: var(--monei-surface);
+  --color-monei-elevated: var(--monei-surface-elevated);
+  --color-monei-forest: var(--monei-forest);
+  --color-monei-navy: var(--monei-navy);
+  --color-monei-lime: var(--monei-lime);
+  --color-monei-lime-hover: var(--monei-lime-hover);
+  --color-monei-on-lime: var(--monei-on-lime);
+  --color-monei-text: var(--monei-text);
+  --color-monei-muted: var(--monei-text-muted);
+  --color-monei-income: var(--monei-income);
+  --color-monei-expense: var(--monei-expense);
+  --color-monei-border: var(--monei-border);
+  --color-monei-border-strong: var(--monei-border-strong);
 }
 
 :root {
+  --monei-bg: #f5f7f4;
+  --monei-surface: #ffffff;
+  --monei-surface-elevated: #edf1eb;
+  --monei-forest: #dcf0e4;
+  --monei-navy: #e1ecf8;
+  --monei-lime: #2d6a2e;
+  --monei-lime-hover: #235424;
+  --monei-on-lime: #ffffff;
+  --monei-text: #0f1713;
+  --monei-text-muted: #4a5950;
+  --monei-income: #166534;
+  --monei-expense: #b91c1c;
+  --monei-border: rgba(15, 23, 19, 0.10);
+  --monei-border-strong: rgba(15, 23, 19, 0.18);
+  --monei-radius-card: 24px;
+  --monei-radius-button: 16px;
+  --monei-shadow-card: 0 10px 26px -14px rgba(15, 23, 19, 0.14);
+  --monei-shadow-elevated: 0 18px 36px -16px rgba(15, 23, 19, 0.18);
+  --monei-shadow-lime: 0 10px 22px -10px rgba(45, 106, 46, 0.34);
+}
+
+html.dark {
+  color-scheme: dark;
   --monei-bg: #0b0d0c;
   --monei-surface: #151918;
   --monei-surface-elevated: #1d2321;
@@ -24,14 +50,13 @@
   --monei-navy: #16283d;
   --monei-lime: #cde55a;
   --monei-lime-hover: #d8ee70;
+  --monei-on-lime: #0b0d0c;
   --monei-text: #f2f4ec;
   --monei-text-muted: #9aa39c;
   --monei-income: #4ade80;
   --monei-expense: #f87171;
   --monei-border: rgba(255, 255, 255, 0.08);
   --monei-border-strong: rgba(255, 255, 255, 0.14);
-  --monei-radius-card: 24px;
-  --monei-radius-button: 16px;
   --monei-shadow-card: 0 10px 30px -14px rgba(0, 0, 0, 0.65);
   --monei-shadow-elevated: 0 18px 42px -16px rgba(0, 0, 0, 0.78);
   --monei-shadow-lime: 0 12px 28px -10px rgba(205, 229, 90, 0.32);
@@ -39,7 +64,7 @@
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     background-color: var(--monei-bg);
     color: var(--monei-text);
   }
@@ -68,26 +93,39 @@
 
   .monei-card-lime {
     border-radius: var(--monei-radius-card);
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(15, 23, 19, 0.12);
     background: linear-gradient(135deg, #d7ef68 0%, #cde55a 55%, #b3cc3d 100%);
     color: #0b0d0c;
+    box-shadow: 0 12px 28px -10px rgba(45, 106, 46, 0.28);
+  }
+
+  html.dark .monei-card-lime {
+    border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow: var(--monei-shadow-lime);
   }
 
   .monei-card-forest {
     border-radius: var(--monei-radius-card);
     border: 1px solid var(--monei-border-strong);
-    background: linear-gradient(135deg, #224a37 0%, #1b3a2b 60%, #12271d 100%);
+    background: linear-gradient(135deg, #eef8f1 0%, #dcf0e4 60%, #cfe8d9 100%);
     color: var(--monei-text);
     box-shadow: var(--monei-shadow-card);
+  }
+
+  html.dark .monei-card-forest {
+    background: linear-gradient(135deg, #224a37 0%, #1b3a2b 60%, #12271d 100%);
   }
 
   .monei-card-navy {
     border-radius: var(--monei-radius-card);
     border: 1px solid var(--monei-border-strong);
-    background: linear-gradient(135deg, #1d3652 0%, #16283d 60%, #0f1b2a 100%);
+    background: linear-gradient(135deg, #edf4fc 0%, #e1ecf8 60%, #d3e3f4 100%);
     color: var(--monei-text);
     box-shadow: var(--monei-shadow-card);
+  }
+
+  html.dark .monei-card-navy {
+    background: linear-gradient(135deg, #1d3652 0%, #16283d 60%, #0f1b2a 100%);
   }
 
   .monei-btn-primary {
@@ -97,7 +135,7 @@
     min-height: 44px;
     border-radius: var(--monei-radius-button);
     background-color: var(--monei-lime);
-    color: #0b0d0c;
+    color: var(--monei-on-lime);
     font-weight: 600;
     transition: background-color 150ms ease, transform 150ms ease, opacity 150ms ease;
     box-shadow: var(--monei-shadow-lime);
@@ -130,8 +168,8 @@
   }
 
   .monei-btn-secondary:hover:not(:disabled) {
-    background-color: #252d2a;
-    border-color: rgba(255, 255, 255, 0.22);
+    background-color: var(--monei-border);
+    border-color: var(--monei-border-strong);
   }
 
   .monei-btn-secondary:focus-visible {
@@ -149,14 +187,24 @@
     justify-content: center;
     min-height: 44px;
     border-radius: var(--monei-radius-button);
-    border: 1px solid rgba(248, 113, 113, 0.35);
-    background-color: rgba(248, 113, 113, 0.14);
+    border: 1px solid rgba(185, 28, 28, 0.35);
+    background-color: rgba(185, 28, 28, 0.10);
     color: var(--monei-expense);
     font-weight: 600;
     transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
   }
 
+  html.dark .monei-btn-danger {
+    border-color: rgba(248, 113, 113, 0.35);
+    background-color: rgba(248, 113, 113, 0.14);
+  }
+
   .monei-btn-danger:hover:not(:disabled) {
+    background-color: rgba(185, 28, 28, 0.18);
+    border-color: rgba(185, 28, 28, 0.55);
+  }
+
+  html.dark .monei-btn-danger:hover:not(:disabled) {
     background-color: rgba(248, 113, 113, 0.22);
     border-color: rgba(248, 113, 113, 0.55);
   }
@@ -187,6 +235,10 @@
   .monei-input:focus {
     outline: none;
     border-color: var(--monei-lime);
+    box-shadow: 0 0 0 2px rgba(45, 106, 46, 0.22);
+  }
+
+  html.dark .monei-input:focus {
     box-shadow: 0 0 0 2px rgba(205, 229, 90, 0.2);
   }
 
@@ -221,22 +273,42 @@
   }
 
   .monei-submit-income {
+    background: linear-gradient(135deg, #dcf0e4 0%, #c8e6d4 100%);
+    color: var(--monei-income);
+    border: 1px solid rgba(22, 101, 52, 0.32);
+  }
+
+  .monei-submit-income:hover:not(:disabled) {
+    background: linear-gradient(135deg, #cde9d8 0%, #b7dec7 100%);
+  }
+
+  html.dark .monei-submit-income {
     background: linear-gradient(135deg, #224a37 0%, #1b3a2b 100%);
     color: var(--monei-income);
     border: 1px solid rgba(74, 222, 128, 0.35);
   }
 
-  .monei-submit-income:hover:not(:disabled) {
+  html.dark .monei-submit-income:hover:not(:disabled) {
     background: linear-gradient(135deg, #295942 0%, #214735 100%);
   }
 
   .monei-submit-transfer {
+    background: linear-gradient(135deg, #e1ecf8 0%, #cfe0f4 100%);
+    color: var(--monei-text);
+    border: 1px solid rgba(15, 23, 19, 0.16);
+  }
+
+  .monei-submit-transfer:hover:not(:disabled) {
+    background: linear-gradient(135deg, #d3e3f4 0%, #c1d7ef 100%);
+  }
+
+  html.dark .monei-submit-transfer {
     background: linear-gradient(135deg, #1d3652 0%, #16283d 100%);
     color: var(--monei-text);
     border: 1px solid rgba(255, 255, 255, 0.16);
   }
 
-  .monei-submit-transfer:hover:not(:disabled) {
+  html.dark .monei-submit-transfer:hover:not(:disabled) {
     background: linear-gradient(135deg, #244366 0%, #1c334e 100%);
   }
 }

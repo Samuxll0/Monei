@@ -72,7 +72,7 @@ const TYPE_BADGE_MAP: Record<
   },
   TRANSFER: {
     label: 'Transferencia',
-    className: 'border-white/12 bg-white/8 text-monei-muted',
+    className: 'border-monei-border-strong bg-monei-elevated text-monei-muted',
   },
 };
 
@@ -590,8 +590,8 @@ export function TransactionsPage() {
                 className="monei-card-forest p-5"
               >
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-white/10 bg-monei-bg/35 px-3.5 py-3">
-                    <span className="block text-xs font-medium text-monei-text/75">Ingresos</span>
+                  <div className="rounded-2xl border border-monei-border bg-monei-surface/75 px-3.5 py-3">
+                    <span className="block text-xs font-medium text-monei-muted">Ingresos</span>
                     <MoneyText
                       as="span"
                       amount={totals.income}
@@ -599,8 +599,8 @@ export function TransactionsPage() {
                       className="mt-0.5 block text-lg font-bold tracking-tight"
                     />
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-monei-bg/35 px-3.5 py-3">
-                    <span className="block text-xs font-medium text-monei-text/75">Gastos</span>
+                  <div className="rounded-2xl border border-monei-border bg-monei-surface/75 px-3.5 py-3">
+                    <span className="block text-xs font-medium text-monei-muted">Gastos</span>
                     <MoneyText
                       as="span"
                       amount={totals.expense}
@@ -608,8 +608,8 @@ export function TransactionsPage() {
                       className="mt-0.5 block text-lg font-bold tracking-tight"
                     />
                   </div>
-                  <div className="rounded-2xl border border-white/10 bg-monei-bg/35 px-3.5 py-3">
-                    <span className="block text-xs font-medium text-monei-text/75">Neto</span>
+                  <div className="rounded-2xl border border-monei-border bg-monei-surface/75 px-3.5 py-3">
+                    <span className="block text-xs font-medium text-monei-muted">Neto</span>
                     <MoneyText
                       as="span"
                       amount={totals.net}

@@ -175,7 +175,7 @@ export function MonthlyTrendSection({
               >
                 <CartesianGrid
                   vertical={false}
-                  stroke="rgba(255, 255, 255, 0.08)"
+                  stroke="var(--monei-border)"
                   strokeDasharray="3 3"
                 />
                 <XAxis
@@ -183,18 +183,18 @@ export function MonthlyTrendSection({
                   interval={0}
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#9aa39c', fontSize: 11 }}
+                  tick={{ fill: 'var(--monei-text-muted)', fontSize: 11 }}
                 />
                 <YAxis
                   width={52}
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#9aa39c', fontSize: 11 }}
+                  tick={{ fill: 'var(--monei-text-muted)', fontSize: 11 }}
                   tickFormatter={(value) => formatCompactAxisValue(Number(value))}
                   domain={hasAnyMovement ? [0, 'auto'] : [0, 1]}
                 />
                 <Tooltip
-                  cursor={{ fill: 'rgba(255, 255, 255, 0.05)' }}
+                  cursor={{ fill: 'var(--monei-border)' }}
                   content={(props) => (
                     <TrendChartTooltip
                       active={props.active}
@@ -206,7 +206,7 @@ export function MonthlyTrendSection({
                 <Bar
                   dataKey="income"
                   name="Ingresos"
-                  fill="#4ade80"
+                  fill="var(--monei-income)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={14}
                   isAnimationActive={false}
@@ -214,7 +214,7 @@ export function MonthlyTrendSection({
                 <Bar
                   dataKey="expense"
                   name="Gastos"
-                  fill="#f87171"
+                  fill="var(--monei-expense)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={14}
                   isAnimationActive={false}

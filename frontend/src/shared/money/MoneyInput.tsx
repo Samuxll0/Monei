@@ -49,10 +49,10 @@ export function MoneyInput({
       </label>
       <div
         className={`flex min-h-14 items-center gap-2.5 rounded-2xl border bg-monei-elevated px-3.5 transition focus-within:border-monei-lime focus-within:ring-2 focus-within:ring-monei-lime/20 ${
-          error ? 'border-monei-expense/70' : 'border-white/12'
+          error ? 'border-monei-expense/70' : 'border-monei-border-strong'
         }`}
       >
-        <span className="shrink-0 rounded-xl border border-white/10 bg-monei-surface px-2.5 py-1 text-xs font-semibold text-monei-lime">
+        <span className="shrink-0 rounded-xl border border-monei-border bg-monei-surface px-2.5 py-1 text-xs font-semibold text-monei-lime">
           {resolvedCurrency}
         </span>
         <input

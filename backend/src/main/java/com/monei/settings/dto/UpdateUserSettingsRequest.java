@@ -6,5 +6,6 @@ package com.monei.settings.dto;
 public record UpdateUserSettingsRequest(
         String mainCurrency,
         String dateFormat,
-        Integer monthStartDay) {
+        Integer monthStartDay,
+        String theme) {
 }

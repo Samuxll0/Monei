@@ -41,7 +41,7 @@ const TYPE_META: Record<
   },
   TRANSFER: {
     label: 'Transferencia',
-    badgeClass: 'border-white/15 bg-white/10 text-monei-text',
+    badgeClass: 'border-monei-border-strong bg-monei-elevated text-monei-text',
     heroClass: 'monei-card-navy',
   },
 };
@@ -219,7 +219,7 @@ export function TransactionDetailPage() {
                         {isTransfer ? (
                           <span
                             aria-hidden="true"
-                            className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-monei-text"
+                            className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-monei-border-strong bg-monei-surface/60 text-monei-text"
                           >
                             <svg
                               viewBox="0 0 24 24"

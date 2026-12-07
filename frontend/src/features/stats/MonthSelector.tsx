@@ -24,7 +24,7 @@ export function MonthSelector({
         type="button"
         onClick={onPrevious}
         aria-label="Mes anterior"
-        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-2xl border border-monei-border-strong bg-monei-elevated text-monei-text transition hover:border-white/25 hover:bg-[#252d2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
+        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-2xl border border-monei-border-strong bg-monei-elevated text-monei-text transition hover:border-monei-border-strong hover:bg-monei-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime"
       >
         <svg
           aria-hidden="true"
@@ -54,7 +54,7 @@ export function MonthSelector({
         onClick={onNext}
         disabled={!canGoNext}
         aria-label="Mes siguiente"
-        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-2xl border border-monei-border-strong bg-monei-elevated text-monei-text transition hover:border-white/25 hover:bg-[#252d2a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime disabled:cursor-not-allowed disabled:opacity-35"
+        className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-2xl border border-monei-border-strong bg-monei-elevated text-monei-text transition hover:border-monei-border-strong hover:bg-monei-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime disabled:cursor-not-allowed disabled:opacity-35"
       >
         <svg
           aria-hidden="true"

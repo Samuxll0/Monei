@@ -294,8 +294,8 @@ export function CategoriesPage() {
                 onClick={() => setActiveType(tab.type)}
                 className={`min-h-11 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime ${
                   isSelected
-                    ? 'bg-monei-lime text-[#0B0D0C] shadow-[var(--monei-shadow-lime)]'
-                    : 'text-monei-muted hover:bg-white/5 hover:text-monei-text'
+                    ? 'bg-monei-lime text-monei-on-lime shadow-[var(--monei-shadow-lime)]'
+                    : 'text-monei-muted hover:bg-monei-border hover:text-monei-text'
                 }`}
               >
                 {tab.label}

@@ -22,6 +22,7 @@ public class UserSettingsService {
 
     private static final Set<String> ALLOWED_CURRENCIES = Set.of("COP", "USD", "EUR");
     private static final Set<String> ALLOWED_DATE_FORMATS = Set.of("DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD");
+    private static final Set<String> ALLOWED_THEMES = Set.of("LIGHT", "DARK", "SYSTEM");
     private static final int MIN_MONTH_START_DAY = 1;
     private static final int MAX_MONTH_START_DAY = 28;
 
@@ -51,6 +52,7 @@ public class UserSettingsService {
             Currency nextCurrency = null;
             String nextDateFormat = null;
             Integer nextMonthStartDay = null;
+            ThemeOption nextTheme = null;
 
             if (request.mainCurrency() != null) {
                 if (!ALLOWED_CURRENCIES.contains(request.mainCurrency())) {
@@ -77,6 +79,14 @@ public class UserSettingsService {
                 }
             }
 
+            if (request.theme() != null) {
+                if (!ALLOWED_THEMES.contains(request.theme())) {
+                    errors.add("theme: El tema debe ser LIGHT, DARK o SYSTEM.");
+                } else {
+                    nextTheme = ThemeOption.valueOf(request.theme());
+                }
+            }
+
             if (!errors.isEmpty()) {
                 throw new ApiException(
                         HttpStatus.BAD_REQUEST,
@@ -93,6 +103,9 @@ public class UserSettingsService {
             }
             if (nextMonthStartDay != null) {
                 settings.changeMonthStartDay(nextMonthStartDay);
+            }
+            if (nextTheme != null) {
+                settings.changeTheme(nextTheme);
             }
         }
 

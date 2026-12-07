@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { formatIsoDate } from '../../shared/date/formatDate';
 import { formatMoney } from '../../shared/money/formatMoney';
+import {
+  applyThemeToDocument,
+  clearStoredTheme,
+  readStoredTheme,
+  subscribeToSystemThemeChange,
+  writeStoredTheme,
+} from '../../shared/theme/theme';
 import type { CurrencyCode } from '../accounts/accountsApi';
 import { useAuth } from '../auth/useAuth';
 import { STATS_QUERY_KEY } from '../stats/statsApi';
@@ -9,6 +16,7 @@ import {
   type DateFormatOption,
   getUserSettings,
   SETTINGS_QUERY_KEY,
+  type ThemeOption,
   updateUserSettings,
   type UpdateSettingsPayload,
   type UserSettings,
@@ -16,7 +24,7 @@ import {
 import { SettingsContext, type SettingsContextValue } from './useSettings';
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isRestoring } = useAuth();
   const queryClient = useQueryClient();
 
   const settingsQuery = useQuery({
@@ -29,6 +37,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     mutationFn: updateUserSettings,
     onSuccess: (updated) => {
       queryClient.setQueryData(SETTINGS_QUERY_KEY, updated);
+      writeStoredTheme(updated.theme);
+      applyThemeToDocument(updated.theme);
       void queryClient.invalidateQueries({ queryKey: STATS_QUERY_KEY });
     },
   });
@@ -44,6 +54,34 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const mainCurrency: CurrencyCode = settingsQuery.data?.mainCurrency ?? 'COP';
   const dateFormat: DateFormatOption = settingsQuery.data?.dateFormat ?? 'DD/MM/YYYY';
   const monthStartDay: number = settingsQuery.data?.monthStartDay ?? 1;
+  const theme: ThemeOption = settingsQuery.data?.theme ?? readStoredTheme() ?? 'SYSTEM';
+
+  useEffect(() => {
+    if (isRestoring) {
+      return;
+    }
+
+    if (!isAuthenticated) {
+      clearStoredTheme();
+      applyThemeToDocument('SYSTEM');
+      return subscribeToSystemThemeChange(() => {
+        applyThemeToDocument('SYSTEM');
+      });
+    }
+
+    if (settingsQuery.data?.theme) {
+      writeStoredTheme(settingsQuery.data.theme);
+    }
+
+    applyThemeToDocument(theme);
+
+    if (theme === 'SYSTEM') {
+      return subscribeToSystemThemeChange(() => {
+        applyThemeToDocument('SYSTEM');
+      });
+    }
+    return undefined;
+  }, [isRestoring, isAuthenticated, settingsQuery.data?.theme, theme]);
 
   const formatAmount = useCallback(
     (amount: number | string, currencyOverride?: CurrencyCode): string =>
@@ -63,6 +101,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       mainCurrency,
       dateFormat,
       monthStartDay,
+      theme,
       isLoading: isAuthenticated && settingsQuery.isLoading,
       isError: isAuthenticated && settingsQuery.isError,
       isFetching: settingsQuery.isFetching,
@@ -83,6 +122,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       mainCurrency,
       dateFormat,
       monthStartDay,
+      theme,
       refetch,
       updateSettings,
       updateMutation.isPending,

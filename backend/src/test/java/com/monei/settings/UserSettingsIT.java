@@ -324,6 +324,87 @@ class UserSettingsIT extends AbstractTwoUserIntegrationTest {
         assertThat(readB.getBody().monthStartDay()).isEqualTo(1);
     }
 
+    @Test
+    void updatesThemeAndPersistsAcrossLogoutAndRelogin() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        HttpResponse<String> lightResponse = patchSettings(userA.accessToken(), "{\"theme\":\"LIGHT\"}");
+        assertThat(lightResponse.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readValue(lightResponse.body(), UserSettingsResponse.class).theme())
+                .isEqualTo(ThemeOption.LIGHT);
+
+        HttpResponse<String> darkResponse = patchSettings(userA.accessToken(), "{\"theme\":\"DARK\"}");
+        assertThat(darkResponse.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readValue(darkResponse.body(), UserSettingsResponse.class).theme())
+                .isEqualTo(ThemeOption.DARK);
+
+        ResponseEntity<Void> logoutResponse = restTemplate.postForEntity("/api/v1/auth/logout", null, Void.class);
+        assertThat(logoutResponse.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        ResponseEntity<AccessTokenResponse> reloginResponse = restTemplate.postForEntity(
+                "/api/v1/auth/login",
+                new LoginRequest("ana@mail.com", "ClaveSegura123"),
+                AccessTokenResponse.class);
+        assertThat(reloginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(reloginResponse.getBody()).isNotNull();
+
+        ResponseEntity<UserSettingsResponse> afterRelogin = getSettings(reloginResponse.getBody().accessToken());
+        assertThat(afterRelogin.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(afterRelogin.getBody()).isNotNull();
+        assertThat(afterRelogin.getBody().theme()).isEqualTo(ThemeOption.DARK);
+
+        HttpResponse<String> systemResponse = patchSettings(
+                reloginResponse.getBody().accessToken(),
+                "{\"theme\":\"SYSTEM\"}");
+        assertThat(systemResponse.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readValue(systemResponse.body(), UserSettingsResponse.class).theme())
+                .isEqualTo(ThemeOption.SYSTEM);
+    }
+
+    @Test
+    void rejectsInvalidThemeValues() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        for (String payload : List.of(
+                "{\"theme\":\"AUTO\"}",
+                "{\"theme\":\"\"}",
+                "{\"theme\":\"   \"}",
+                "{\"theme\":\"dark\"}")) {
+            HttpResponse<String> response = patchSettings(userA.accessToken(), payload);
+            assertThat(response.statusCode()).isEqualTo(400);
+            ApiErrorResponse error = objectMapper.readValue(response.body(), ApiErrorResponse.class);
+            assertThat(error.code()).isEqualTo("VALIDATION_ERROR");
+            assertThat(error.details()).isNotEmpty();
+        }
+
+        ResponseEntity<UserSettingsResponse> current = getSettings(userA.accessToken());
+        assertThat(current.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(current.getBody()).isNotNull();
+        assertThat(current.getBody().theme()).isEqualTo(ThemeOption.SYSTEM);
+    }
+
+    @Test
+    void isolatesThemeBetweenTwoUsers() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Usuario A", "usera@mail.com", "ClaveSegura123");
+        TestUserSession userB = createAuthenticatedUser("Usuario B", "userb@mail.com", "ClaveSegura123");
+
+        HttpResponse<String> updateA = patchSettings(userA.accessToken(), "{\"theme\":\"DARK\"}");
+        assertThat(updateA.statusCode()).isEqualTo(200);
+
+        ResponseEntity<UserSettingsResponse> readB = getSettings(userB.accessToken());
+        assertThat(readB.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readB.getBody()).isNotNull();
+        assertThat(readB.getBody().theme()).isEqualTo(ThemeOption.SYSTEM);
+
+        HttpResponse<String> updateB = patchSettings(userB.accessToken(), "{\"theme\":\"LIGHT\"}");
+        assertThat(updateB.statusCode()).isEqualTo(200);
+
+        ResponseEntity<UserSettingsResponse> readA = getSettings(userA.accessToken());
+        assertThat(readA.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readA.getBody()).isNotNull();
+        assertThat(readA.getBody().theme()).isEqualTo(ThemeOption.DARK);
+    }
+
     private ResponseEntity<UserSettingsResponse> getSettings(String accessToken) {
         return restTemplate.exchange(
                 "/api/v1/settings",

@@ -60,7 +60,7 @@ export function DeleteTransactionDialog({
           ¿Eliminar este movimiento?
         </h2>
 
-        <div className="mt-3 space-y-1 rounded-2xl border border-white/8 bg-monei-surface px-4 py-3.5 text-sm">
+        <div className="mt-3 space-y-1 rounded-2xl border border-monei-border bg-monei-surface px-4 py-3.5 text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold text-monei-text">
               {getTransactionTitle(transaction)}
