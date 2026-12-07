@@ -11,6 +11,8 @@ import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { AccountsPage } from './features/accounts/AccountsPage';
 import { CategoriesPage } from './features/categories/CategoriesPage';
 import { ProfilePage } from './features/profile/ProfilePage';
+import { SettingsProvider } from './features/settings/SettingsContext';
+import { SettingsPage } from './features/settings/SettingsPage';
 import { HomeSummaryPage } from './features/stats/HomeSummaryPage';
 import { NewTransactionPage } from './features/transactions/NewTransactionPage';
 import { TransactionDetailPage } from './features/transactions/TransactionDetailPage';
@@ -22,26 +24,29 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route element={<RutaProtegida />}>
-              <Route path="/" element={<HomeSummaryPage />} />
-              <Route path="/cuentas" element={<AccountsPage />} />
-              <Route path="/categorias" element={<CategoriesPage />} />
-              <Route path="/movimientos" element={<TransactionsPage />} />
-              <Route path="/movimientos/nuevo" element={<NewTransactionPage />} />
-              <Route path="/movimientos/:id" element={<TransactionDetailPage />} />
-              <Route path="/movimientos/:id/editar" element={<NewTransactionPage />} />
-              <Route path="/perfil" element={<ProfilePage />} />
-            </Route>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/registro" element={<RegisterPage />} />
-            <Route path="/revisa-tu-correo" element={<CheckEmailPage />} />
-            <Route path="/verificar" element={<VerifyEmailPage />} />
-            <Route path="/recuperar" element={<ForgotPasswordPage />} />
-            <Route path="/restablecer" element={<ResetPasswordPage />} />
-          </Routes>
-        </BrowserRouter>
+        <SettingsProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<RutaProtegida />}>
+                <Route path="/" element={<HomeSummaryPage />} />
+                <Route path="/cuentas" element={<AccountsPage />} />
+                <Route path="/categorias" element={<CategoriesPage />} />
+                <Route path="/movimientos" element={<TransactionsPage />} />
+                <Route path="/movimientos/nuevo" element={<NewTransactionPage />} />
+                <Route path="/movimientos/:id" element={<TransactionDetailPage />} />
+                <Route path="/movimientos/:id/editar" element={<NewTransactionPage />} />
+                <Route path="/perfil" element={<ProfilePage />} />
+                <Route path="/configuracion" element={<SettingsPage />} />
+              </Route>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/registro" element={<RegisterPage />} />
+              <Route path="/revisa-tu-correo" element={<CheckEmailPage />} />
+              <Route path="/verificar" element={<VerifyEmailPage />} />
+              <Route path="/recuperar" element={<ForgotPasswordPage />} />
+              <Route path="/restablecer" element={<ResetPasswordPage />} />
+            </Routes>
+          </BrowserRouter>
+        </SettingsProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

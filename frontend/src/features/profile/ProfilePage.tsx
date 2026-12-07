@@ -173,6 +173,23 @@ export function ProfilePage() {
               ) : null}
             </section>
 
+            <section className="monei-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-0.5">
+                <h2 className="text-base font-semibold text-monei-text">
+                  Preferencias y moneda principal
+                </h2>
+                <p className="text-xs text-monei-muted">
+                  Elige si quieres ver tus montos en COP, USD o EUR.
+                </p>
+              </div>
+              <Link
+                to="/configuracion"
+                className="monei-btn-primary min-h-11 shrink-0 px-4 py-2.5 text-sm"
+              >
+                Configurar moneda
+              </Link>
+            </section>
+
             <section className="monei-card p-5">
               <div className="flex items-center gap-3">
                 <span

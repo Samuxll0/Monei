@@ -14,6 +14,7 @@ import {
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { CATEGORIES_QUERY_KEY, listCategories } from '../categories/categoriesApi';
 import { CategorySelector } from '../categories/CategorySelector';
+import { useOptionalSettings } from '../settings/useSettings';
 import { STATS_QUERY_KEY } from '../stats/statsApi';
 import { TagInput } from '../tags/TagInput';
 import { TAGS_QUERY_KEY } from '../tags/tagsApi';
@@ -52,6 +53,7 @@ function resolveReturnTo(state: unknown): string {
 }
 
 export function NewTransactionPage() {
+  const settings = useOptionalSettings();
   const { id: transactionIdParam } = useParams<{ id: string }>();
   const isEditMode = transactionIdParam !== undefined;
   const parsedTransactionId =
@@ -489,7 +491,7 @@ export function NewTransactionPage() {
                             ? 'Monto del ingreso'
                             : 'Monto del gasto'
                       }
-                      currency={selectedAccount?.currency ?? 'COP'}
+                      currency={settings?.mainCurrency ?? selectedAccount?.currency ?? 'COP'}
                       value={field.value}
                       onChange={field.onChange}
                       onBlur={field.onBlur}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { type CurrencyCode } from '../../features/accounts/accountsApi';
+import { useOptionalSettings } from '../../features/settings/useSettings';
 import { formatNormalizedMoneyForInput, parseMoneyInput } from './formatMoney';
 
 interface MoneyInputProps {
@@ -18,7 +19,7 @@ interface MoneyInputProps {
 export function MoneyInput({
   id,
   label,
-  currency = 'COP',
+  currency,
   value,
   onChange,
   onBlur,
@@ -27,6 +28,8 @@ export function MoneyInput({
   autoFocus = false,
   placeholder = '0',
 }: MoneyInputProps) {
+  const settings = useOptionalSettings();
+  const resolvedCurrency = currency ?? settings?.mainCurrency ?? 'COP';
   const [displayValue, setDisplayValue] = useState(() => formatNormalizedMoneyForInput(value));
   const lastEmittedRef = useRef<string>(value);
 
@@ -50,7 +53,7 @@ export function MoneyInput({
         }`}
       >
         <span className="shrink-0 rounded-xl border border-white/10 bg-monei-surface px-2.5 py-1 text-xs font-semibold text-monei-lime">
-          {currency}
+          {resolvedCurrency}
         </span>
         <input
           id={id}

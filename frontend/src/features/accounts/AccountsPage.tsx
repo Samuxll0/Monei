@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
 import { ProfileMenu } from '../auth/ProfileMenu';
+import { useOptionalSettings } from '../settings/useSettings';
 import { AccountForm, AccountTypeIcon } from './AccountForm';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
 import {
@@ -28,6 +29,7 @@ const ACCOUNT_CARD_VARIANTS = [
 
 export function AccountsPage() {
   const queryClient = useQueryClient();
+  const settings = useOptionalSettings();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingAccount, setEditingAccount] = useState<AccountWithBalance | null>(null);
   const [deletingAccount, setDeletingAccount] = useState<AccountWithBalance | null>(null);
@@ -189,6 +191,7 @@ export function AccountsPage() {
     (account) => account.archived,
   );
   const summary = accountsQuery.data?.summary;
+  const displaySummaryCurrency = settings?.mainCurrency ?? summary?.currency ?? 'COP';
   const isTotalNegative = (summary?.totalBalance ?? 0) < 0;
   const isFormOpen = isCreateOpen || editingAccount !== null;
 
@@ -263,14 +266,14 @@ export function AccountsPage() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium text-monei-muted">Saldo total</p>
                   <span className="rounded-full border border-monei-border-strong bg-monei-elevated px-3 py-1 text-xs font-semibold text-monei-lime">
-                    {summary.currency}
+                    {displaySummaryCurrency}
                   </span>
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-baseline gap-2.5">
                   <MoneyText
                     as="p"
                     amount={summary.totalBalance}
-                    currency={summary.currency}
+                    currency={displaySummaryCurrency}
                     type="BALANCE"
                     className="text-4xl font-bold tracking-tight"
                   />
@@ -434,7 +437,7 @@ export function AccountsPage() {
                             <MoneyText
                               as="p"
                               amount={account.balance}
-                              currency={account.currency}
+                              currency={settings?.mainCurrency ?? account.currency}
                               type="BALANCE"
                               className="mt-0.5 text-2xl font-bold tracking-tight"
                             />
@@ -547,7 +550,7 @@ export function AccountsPage() {
                               {getAccountTypeLabel(account.type)} ·{' '}
                               <MoneyText
                                 amount={account.balance}
-                                currency={account.currency}
+                                currency={settings?.mainCurrency ?? account.currency}
                                 type="NEUTRAL"
                               />
                             </p>

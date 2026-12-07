@@ -52,6 +52,7 @@ public abstract class AbstractTwoUserIntegrationTest extends AbstractIntegration
         jdbcTemplate.execute("DELETE FROM tags");
         jdbcTemplate.execute("DELETE FROM accounts");
         jdbcTemplate.execute("DELETE FROM categories");
+        jdbcTemplate.execute("DELETE FROM user_settings");
         jdbcTemplate.execute("DELETE FROM password_reset_tokens");
         jdbcTemplate.execute("DELETE FROM refresh_tokens");
         jdbcTemplate.execute("DELETE FROM email_verification_tokens");

@@ -4,6 +4,7 @@ import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
 import { type CurrencyCode } from '../accounts/accountsApi';
 import { CategoryIcon } from '../categories/CategoryIcon';
+import { useOptionalSettings } from '../settings/useSettings';
 import { formatShortTransactionDate } from '../transactions/transactionDateFormat';
 import {
   buildSingleCategoryTransactionsUrl,
@@ -32,8 +33,10 @@ export function TopExpensesSection({
   month,
   periodStart,
   periodEnd,
-  currency = 'COP',
+  currency,
 }: TopExpensesSectionProps) {
+  const settings = useOptionalSettings();
+  const resolvedCurrency = currency ?? settings?.mainCurrency ?? 'COP';
   const topExpensesQuery = useQuery({
     queryKey: [...STATS_QUERY_KEY, 'top-expenses', month],
     queryFn: () => getTopExpenses(month),
@@ -152,7 +155,7 @@ export function TopExpensesSection({
                         <MoneyText
                           as="span"
                           amount={item.amount}
-                          currency={item.currency}
+                          currency={settings?.mainCurrency ?? item.currency}
                           type="EXPENSE"
                           className="text-sm font-bold"
                         />
@@ -218,7 +221,7 @@ export function TopExpensesSection({
                         <MoneyText
                           as="span"
                           amount={item.amount}
-                          currency={currency}
+                          currency={resolvedCurrency}
                           type="NEUTRAL"
                           className="text-sm font-bold text-monei-text"
                         />

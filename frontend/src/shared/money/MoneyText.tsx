@@ -1,4 +1,5 @@
 import { type CurrencyCode } from '../../features/accounts/accountsApi';
+import { useOptionalSettings } from '../../features/settings/useSettings';
 import { formatMoney } from './formatMoney';
 
 export type MoneyTextType = 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'BALANCE' | 'NEUTRAL';
@@ -31,15 +32,17 @@ function getToneClass(type: MoneyTextType, isNegative: boolean): string {
 
 export function MoneyText({
   amount,
-  currency = 'COP',
+  currency,
   locale = 'es-CO',
   type = 'NEUTRAL',
   as = 'span',
   className = '',
 }: MoneyTextProps) {
+  const settings = useOptionalSettings();
+  const resolvedCurrency = currency ?? settings?.mainCurrency ?? 'COP';
   const numericValue = typeof amount === 'number' ? amount : Number(amount);
   const isNegative = Number.isFinite(numericValue) && numericValue < 0;
-  const formatted = formatMoney(amount, currency, locale);
+  const formatted = formatMoney(amount, resolvedCurrency, locale);
   const signedText =
     type === 'INCOME' ? `+${formatted}` : type === 'EXPENSE' ? `-${formatted}` : formatted;
   const toneClass = getToneClass(type, isNegative);

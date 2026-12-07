@@ -10,6 +10,7 @@ import {
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { CATEGORIES_QUERY_KEY } from '../categories/categoriesApi';
 import { CategoryIcon } from '../categories/CategoryIcon';
+import { useOptionalSettings } from '../settings/useSettings';
 import { STATS_QUERY_KEY } from '../stats/statsApi';
 import { DeleteTransactionDialog } from './DeleteTransactionDialog';
 import {
@@ -72,6 +73,7 @@ function getDeleteErrorMessage(error: unknown): string {
 }
 
 export function TransactionDetailPage() {
+  const settings = useOptionalSettings();
   const { id: idParam } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -203,6 +205,7 @@ export function TransactionDetailPage() {
             {(() => {
               const typeMeta = TYPE_META[tx.type];
               const isTransfer = tx.type === 'TRANSFER';
+              const displayCurrency = settings?.mainCurrency ?? tx.currency;
               const categoryDisplay = tx.categoryParentName
                 ? `${tx.categoryParentName} › ${tx.categoryName ?? ''}`
                 : (tx.categoryName ?? 'Sin categoría');
@@ -248,7 +251,7 @@ export function TransactionDetailPage() {
                             {typeMeta.label}
                           </span>
                           <p className="text-xs text-monei-text/75">
-                            {formatShortTransactionDate(tx.occurredOn)} · {tx.currency}
+                            {formatShortTransactionDate(tx.occurredOn)} · {displayCurrency}
                           </p>
                         </div>
                       </div>
@@ -258,7 +261,7 @@ export function TransactionDetailPage() {
                       <MoneyText
                         as="p"
                         amount={tx.amount}
-                        currency={tx.currency}
+                        currency={displayCurrency}
                         type={tx.type}
                         className="text-4xl font-bold tracking-tight"
                       />

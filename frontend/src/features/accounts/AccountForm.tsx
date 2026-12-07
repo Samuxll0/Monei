@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { formatMoney } from '../../shared/money/formatMoney';
+import { useOptionalSettings } from '../settings/useSettings';
 import {
   createAccountSchema,
   normalizeInitialBalance,
@@ -114,6 +116,8 @@ export function AccountTypeIcon({
 export function AccountForm(props: AccountFormProps) {
   const { mode = 'create', initialValues, onCancel, serverError, isSubmitting } = props;
   const isEdit = mode === 'edit';
+  const settings = useOptionalSettings();
+  const mainCurrency = settings?.mainCurrency ?? 'COP';
 
   const {
     register,
@@ -265,7 +269,7 @@ export function AccountForm(props: AccountFormProps) {
               htmlFor="account-initial-balance"
               className="block text-sm font-medium text-monei-text"
             >
-              Saldo inicial (COP)
+              Saldo inicial ({mainCurrency})
             </label>
             <input
               id="account-initial-balance"
@@ -277,7 +281,7 @@ export function AccountForm(props: AccountFormProps) {
               {...register('initialBalance')}
             />
             <p className="text-xs text-monei-muted">
-              Si lo dejas vacío, iniciará en $ 0,00. Solo las tarjetas admiten saldo negativo.
+              Si lo dejas vacío, iniciará en {formatMoney(0, mainCurrency)}. Solo las tarjetas admiten saldo negativo.
             </p>
             {errors.initialBalance ? (
               <p role="alert" className="text-sm text-monei-expense">

@@ -9,6 +9,7 @@ import com.monei.accounts.dto.DeleteAccountResponse;
 import com.monei.accounts.dto.UpdateAccountRequest;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
+import com.monei.settings.UserSettingsService;
 import com.monei.users.UserRepository;
 import com.monei.users.UserStatus;
 import java.math.BigDecimal;
@@ -34,16 +35,19 @@ public class AccountService {
     private final AccountBalanceService accountBalanceService;
     private final AccountTransactionPresenceProvider transactionPresenceProvider;
     private final UserRepository userRepository;
+    private final UserSettingsService userSettingsService;
 
     public AccountService(
             AccountRepository accountRepository,
             AccountBalanceService accountBalanceService,
             AccountTransactionPresenceProvider transactionPresenceProvider,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            UserSettingsService userSettingsService) {
         this.accountRepository = accountRepository;
         this.accountBalanceService = accountBalanceService;
         this.transactionPresenceProvider = transactionPresenceProvider;
         this.userRepository = userRepository;
+        this.userSettingsService = userSettingsService;
     }
 
     @Transactional(readOnly = true)
@@ -85,7 +89,9 @@ public class AccountService {
         }
 
         BigDecimal initialBalance = validateAndNormalizeInitialBalance(request.initialBalance(), type);
-        Currency currency = request.currency() != null ? request.currency() : Currency.COP;
+        Currency currency = request.currency() != null
+                ? request.currency()
+                : userSettingsService.getMainCurrency(userId);
 
         if (accountRepository.existsByUserIdAndArchivedFalseAndNameIgnoreCase(userId, normalizedName)) {
             throw new ApiException(

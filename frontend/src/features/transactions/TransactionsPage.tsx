@@ -16,6 +16,7 @@ import {
   listCategories,
 } from '../categories/categoriesApi';
 import { CategoryIcon } from '../categories/CategoryIcon';
+import { useOptionalSettings } from '../settings/useSettings';
 import { STATS_QUERY_KEY } from '../stats/statsApi';
 import { DeleteTransactionDialog } from './DeleteTransactionDialog';
 import {
@@ -101,6 +102,8 @@ function flattenCategoryNames(categories: CategoryItem[]): Map<number, string> {
 }
 
 export function TransactionsPage() {
+  const settings = useOptionalSettings();
+  const mainCurrency = settings?.mainCurrency ?? 'COP';
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -361,21 +364,21 @@ export function TransactionsPage() {
     if (filters.minAmount) {
       chips.push({
         key: 'minAmount',
-        label: `Mín: ${formatMoney(filters.minAmount)}`,
+        label: `Mín: ${formatMoney(filters.minAmount, mainCurrency)}`,
         onRemove: () => updateFiltersInUrl({ ...filters, minAmount: undefined }),
       });
     }
     if (filters.maxAmount) {
       chips.push({
         key: 'maxAmount',
-        label: `Máx: ${formatMoney(filters.maxAmount)}`,
+        label: `Máx: ${formatMoney(filters.maxAmount, mainCurrency)}`,
         onRemove: () => updateFiltersInUrl({ ...filters, maxAmount: undefined }),
       });
     }
 
     return chips;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, categoryNamesById, accountNamesById]);
+  }, [filters, categoryNamesById, accountNamesById, mainCurrency]);
 
   const handleCloseToast = () => {
     setLocalToast(null);
@@ -785,7 +788,7 @@ export function TransactionsPage() {
                                   <MoneyText
                                     as="p"
                                     amount={tx.amount}
-                                    currency={tx.currency}
+                                    currency={settings?.mainCurrency ?? tx.currency}
                                     type={tx.type}
                                     className="text-right text-base font-bold sm:text-lg"
                                   />

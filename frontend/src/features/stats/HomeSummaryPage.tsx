@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
 import { ProfileMenu } from '../auth/ProfileMenu';
+import { useOptionalSettings } from '../settings/useSettings';
 import { ExpensesByCategorySection } from './ExpensesByCategorySection';
 import { MonthSelector } from './MonthSelector';
 import { MonthlyTrendSection } from './MonthlyTrendSection';
@@ -27,6 +28,7 @@ function getSummaryErrorMessage(error: unknown): string {
 }
 
 export function HomeSummaryPage() {
+  const settings = useOptionalSettings();
   const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentBogotaMonth());
   const currentMonth = getCurrentBogotaMonth();
   const canGoNext = compareYearMonths(selectedMonth, currentMonth) < 0;
@@ -53,7 +55,7 @@ export function HomeSummaryPage() {
   const fallbackPeriod = getCalendarPeriodForMonth(selectedMonth);
   const periodStart = summary?.periodStart ?? fallbackPeriod.periodStart;
   const periodEnd = summary?.periodEnd ?? fallbackPeriod.periodEnd;
-  const currency = summary?.currency ?? 'COP';
+  const currency = settings?.mainCurrency ?? summary?.currency ?? 'COP';
   const isNegativeBalance = summary ? summary.balance < 0 : false;
   const isEmptyMonth = summary ? summary.income === 0 && summary.expense === 0 : false;
 
