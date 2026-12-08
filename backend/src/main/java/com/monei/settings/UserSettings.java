@@ -51,6 +51,9 @@ public class UserSettings {
     @Column(name = "onboarding_completed", nullable = false)
     private boolean onboardingCompleted = false;
 
+    @Column(name = "tutorial_completed", nullable = false)
+    private boolean tutorialCompleted = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -67,6 +70,7 @@ public class UserSettings {
         this.monthStartDay = DEFAULT_MONTH_START_DAY;
         this.theme = ThemeOption.SYSTEM;
         this.onboardingCompleted = false;
+        this.tutorialCompleted = false;
     }
 
     public void changeMainCurrency(Currency mainCurrency) {
@@ -83,6 +87,10 @@ public class UserSettings {
 
     public void changeTheme(ThemeOption theme) {
         this.theme = theme;
+    }
+
+    public void changeTutorialCompleted(boolean tutorialCompleted) {
+        this.tutorialCompleted = tutorialCompleted;
     }
 
     @PrePersist
@@ -123,6 +131,10 @@ public class UserSettings {
 
     public boolean isOnboardingCompleted() {
         return onboardingCompleted;
+    }
+
+    public boolean isTutorialCompleted() {
+        return tutorialCompleted;
     }
 
     public Instant getCreatedAt() {

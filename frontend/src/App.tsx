@@ -10,6 +10,7 @@ import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { AccountsPage } from './features/accounts/AccountsPage';
 import { CategoriesPage } from './features/categories/CategoriesPage';
+import { TutorialPage } from './features/onboarding/TutorialPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { SettingsProvider } from './features/settings/SettingsContext';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -37,6 +38,7 @@ export function App() {
                 <Route path="/movimientos/:id/editar" element={<NewTransactionPage />} />
                 <Route path="/perfil" element={<ProfilePage />} />
                 <Route path="/configuracion" element={<SettingsPage />} />
+                <Route path="/tutorial" element={<TutorialPage />} />
               </Route>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/registro" element={<RegisterPage />} />

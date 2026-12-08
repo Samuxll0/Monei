@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { BottomNav } from '../../shared/ui/BottomNav';
+import { useOptionalSettings } from '../settings/useSettings';
 import { useAuth } from './useAuth';
 
 interface RutaProtegidaProps {
@@ -9,6 +10,7 @@ interface RutaProtegidaProps {
 
 export function RutaProtegida({ children }: RutaProtegidaProps) {
   const { isAuthenticated, isRestoring } = useAuth();
+  const settingsContext = useOptionalSettings();
   const location = useLocation();
 
   if (isRestoring) {
@@ -35,7 +37,14 @@ export function RutaProtegida({ children }: RutaProtegidaProps) {
     return <Navigate to="/login" replace state={{ from: requestedPath }} />;
   }
 
+  const isTutorialRoute = location.pathname === '/tutorial';
+  if (settingsContext?.settings?.tutorialCompleted === false && !isTutorialRoute) {
+    const requestedPath = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to="/tutorial" replace state={{ from: requestedPath }} />;
+  }
+
   const hideQuickAddFab =
+    isTutorialRoute ||
     location.pathname === '/movimientos/nuevo' ||
     /^\/movimientos\/\d+\/editar$/.test(location.pathname);
 

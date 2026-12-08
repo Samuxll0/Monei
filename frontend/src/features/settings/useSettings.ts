@@ -8,6 +8,7 @@ export interface SettingsContextValue {
   dateFormat: DateFormatOption;
   monthStartDay: number;
   theme: ThemeOption;
+  tutorialCompleted: boolean;
   isLoading: boolean;
   isError: boolean;
   isFetching: boolean;

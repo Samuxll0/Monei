@@ -107,6 +107,9 @@ public class UserSettingsService {
             if (nextTheme != null) {
                 settings.changeTheme(nextTheme);
             }
+            if (request.tutorialCompleted() != null) {
+                settings.changeTutorialCompleted(request.tutorialCompleted());
+            }
         }
 
         UserSettings saved = userSettingsRepository.saveAndFlush(settings);

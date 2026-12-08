@@ -7,5 +7,6 @@ public record UpdateUserSettingsRequest(
         String mainCurrency,
         String dateFormat,
         Integer monthStartDay,
-        String theme) {
+        String theme,
+        Boolean tutorialCompleted) {
 }

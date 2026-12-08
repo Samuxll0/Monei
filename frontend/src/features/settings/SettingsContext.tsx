@@ -55,6 +55,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const dateFormat: DateFormatOption = settingsQuery.data?.dateFormat ?? 'DD/MM/YYYY';
   const monthStartDay: number = settingsQuery.data?.monthStartDay ?? 1;
   const theme: ThemeOption = settingsQuery.data?.theme ?? readStoredTheme() ?? 'SYSTEM';
+  const tutorialCompleted: boolean = settingsQuery.data?.tutorialCompleted ?? false;
 
   useEffect(() => {
     if (isRestoring) {
@@ -102,6 +103,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       dateFormat,
       monthStartDay,
       theme,
+      tutorialCompleted,
       isLoading: isAuthenticated && settingsQuery.isLoading,
       isError: isAuthenticated && settingsQuery.isError,
       isFetching: settingsQuery.isFetching,
@@ -123,6 +125,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       dateFormat,
       monthStartDay,
       theme,
+      tutorialCompleted,
       refetch,
       updateSettings,
       updateMutation.isPending,

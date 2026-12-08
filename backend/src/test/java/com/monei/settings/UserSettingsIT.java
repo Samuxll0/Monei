@@ -115,6 +115,7 @@ class UserSettingsIT extends AbstractTwoUserIntegrationTest {
         assertThat(persisted.getMonthStartDay()).isEqualTo(1);
         assertThat(persisted.getTheme()).isEqualTo(ThemeOption.SYSTEM);
         assertThat(persisted.isOnboardingCompleted()).isFalse();
+        assertThat(persisted.isTutorialCompleted()).isFalse();
 
         ResponseEntity<AccessTokenResponse> loginResponse = restTemplate.postForEntity(
                 "/api/v1/auth/login",
@@ -131,6 +132,7 @@ class UserSettingsIT extends AbstractTwoUserIntegrationTest {
         assertThat(getResponse.getBody().monthStartDay()).isEqualTo(1);
         assertThat(getResponse.getBody().theme()).isEqualTo(ThemeOption.SYSTEM);
         assertThat(getResponse.getBody().onboardingCompleted()).isFalse();
+        assertThat(getResponse.getBody().tutorialCompleted()).isFalse();
     }
 
     @Test
@@ -403,6 +405,65 @@ class UserSettingsIT extends AbstractTwoUserIntegrationTest {
         assertThat(readA.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(readA.getBody()).isNotNull();
         assertThat(readA.getBody().theme()).isEqualTo(ThemeOption.DARK);
+    }
+
+    @Test
+    void updatesTutorialCompletedAndPersistsAcrossLogoutAndRelogin() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        ResponseEntity<UserSettingsResponse> initial = getSettings(userA.accessToken());
+        assertThat(initial.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(initial.getBody()).isNotNull();
+        assertThat(initial.getBody().tutorialCompleted()).isFalse();
+
+        HttpResponse<String> patchTutorial = patchSettings(userA.accessToken(), "{\"tutorialCompleted\":true}");
+        assertThat(patchTutorial.statusCode()).isEqualTo(200);
+        UserSettingsResponse updated = objectMapper.readValue(patchTutorial.body(), UserSettingsResponse.class);
+        assertThat(updated.tutorialCompleted()).isTrue();
+
+        HttpResponse<String> patchOther = patchSettings(userA.accessToken(), "{\"theme\":\"DARK\"}");
+        assertThat(patchOther.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readValue(patchOther.body(), UserSettingsResponse.class).tutorialCompleted())
+                .isTrue();
+
+        ResponseEntity<Void> logoutResponse = restTemplate.postForEntity("/api/v1/auth/logout", null, Void.class);
+        assertThat(logoutResponse.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        ResponseEntity<AccessTokenResponse> reloginResponse = restTemplate.postForEntity(
+                "/api/v1/auth/login",
+                new LoginRequest("ana@mail.com", "ClaveSegura123"),
+                AccessTokenResponse.class);
+        assertThat(reloginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(reloginResponse.getBody()).isNotNull();
+
+        ResponseEntity<UserSettingsResponse> afterRelogin = getSettings(reloginResponse.getBody().accessToken());
+        assertThat(afterRelogin.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(afterRelogin.getBody()).isNotNull();
+        assertThat(afterRelogin.getBody().tutorialCompleted()).isTrue();
+    }
+
+    @Test
+    void isolatesTutorialCompletedBetweenTwoUsers() throws Exception {
+        HttpResponse<String> unauthPatch = patchSettingsWithoutToken("{\"tutorialCompleted\":true}");
+        assertThat(unauthPatch.statusCode()).isEqualTo(401);
+
+        TestUserSession userA = createAuthenticatedUser("Usuario A", "usera@mail.com", "ClaveSegura123");
+        TestUserSession userB = createAuthenticatedUser("Usuario B", "userb@mail.com", "ClaveSegura123");
+
+        HttpResponse<String> updateA = patchSettings(userA.accessToken(), "{\"tutorialCompleted\":true}");
+        assertThat(updateA.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readValue(updateA.body(), UserSettingsResponse.class).tutorialCompleted())
+                .isTrue();
+
+        ResponseEntity<UserSettingsResponse> readB = getSettings(userB.accessToken());
+        assertThat(readB.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readB.getBody()).isNotNull();
+        assertThat(readB.getBody().tutorialCompleted()).isFalse();
+
+        ResponseEntity<UserSettingsResponse> readA = getSettings(userA.accessToken());
+        assertThat(readA.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readA.getBody()).isNotNull();
+        assertThat(readA.getBody().tutorialCompleted()).isTrue();
     }
 
     private ResponseEntity<UserSettingsResponse> getSettings(String accessToken) {

@@ -12,6 +12,7 @@ export interface UserSettings {
   monthStartDay: number;
   theme: ThemeOption;
   onboardingCompleted: boolean;
+  tutorialCompleted: boolean;
 }
 
 export interface UpdateSettingsPayload {
@@ -19,6 +20,7 @@ export interface UpdateSettingsPayload {
   dateFormat?: DateFormatOption;
   monthStartDay?: number;
   theme?: ThemeOption;
+  tutorialCompleted?: boolean;
 }
 
 export interface CurrencyOption {

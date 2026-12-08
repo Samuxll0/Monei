@@ -593,6 +593,22 @@ export function SettingsPage() {
                 {isUpdating ? 'Guardando tema…' : 'Guardar tema'}
               </button>
             </section>
+
+            <section className="monei-card p-5">
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-monei-text">Ayuda y tutorial</h2>
+                <p className="text-sm text-monei-muted">
+                  Repasa cuando quieras los tres pasos básicos para registrar movimientos y revisar
+                  tu inicio.
+                </p>
+              </div>
+              <Link
+                to="/tutorial?modo=repetir"
+                className="monei-btn-secondary mt-4 min-h-11 w-full px-4 py-3 text-base"
+              >
+                Ver tutorial de nuevo
+              </Link>
+            </section>
           </div>
         )}
       </div>

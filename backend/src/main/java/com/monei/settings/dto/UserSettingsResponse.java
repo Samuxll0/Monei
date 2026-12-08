@@ -12,7 +12,8 @@ public record UserSettingsResponse(
         String dateFormat,
         int monthStartDay,
         ThemeOption theme,
-        boolean onboardingCompleted) {
+        boolean onboardingCompleted,
+        boolean tutorialCompleted) {
 
     public static UserSettingsResponse from(UserSettings settings) {
         return new UserSettingsResponse(
@@ -20,6 +21,7 @@ public record UserSettingsResponse(
                 settings.getDateFormat(),
                 settings.getMonthStartDay(),
                 settings.getTheme(),
-                settings.isOnboardingCompleted());
+                settings.isOnboardingCompleted(),
+                settings.isTutorialCompleted());
     }
 }

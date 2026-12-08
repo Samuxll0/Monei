@@ -104,6 +104,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: 1,
             theme: 'SYSTEM',
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -169,6 +170,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: 1,
             theme: 'SYSTEM',
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -183,6 +185,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: 1,
             theme: 'SYSTEM',
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -261,6 +264,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: 1,
             theme: 'SYSTEM',
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -349,6 +353,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: 1,
             theme: 'SYSTEM',
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -420,6 +425,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: currentMonthStartDay,
             theme: 'SYSTEM',
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -442,6 +448,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: currentMonthStartDay,
             theme: 'SYSTEM',
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -544,6 +551,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: 1,
             theme: currentTheme,
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -560,6 +568,7 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
             monthStartDay: 1,
             theme: currentTheme,
             onboardingCompleted: false,
+            tutorialCompleted: true,
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );
@@ -626,5 +635,62 @@ describe('Configuración · Moneda por defecto (HU-8.1)', () => {
     }
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     document.documentElement.classList.remove('dark');
+  });
+
+  it('muestra la opción para volver a ver el tutorial desde configuración (HU-9.1)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+
+      if (url === '/api/v1/auth/refresh') {
+        return new Response(JSON.stringify({ accessToken: 'jwt-activo' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/users/me') {
+        return new Response(
+          JSON.stringify({
+            id: 1,
+            name: 'Ana Gómez',
+            email: 'ana@mail.com',
+            status: 'ACTIVE',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/settings') {
+        return new Response(
+          JSON.stringify({
+            mainCurrency: 'COP',
+            dateFormat: 'DD/MM/YYYY',
+            monthStartDay: 1,
+            theme: 'SYSTEM',
+            onboardingCompleted: false,
+            tutorialCompleted: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts?includeArchived=true') {
+        return new Response(
+          JSON.stringify({
+            accounts: [],
+            summary: {
+              totalBalance: 0,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderSettingsFlow();
+
+    const replayLink = await screen.findByRole('link', { name: 'Ver tutorial de nuevo' });
+    expect(replayLink).toHaveAttribute('href', '/tutorial?modo=repetir');
   });
 });
