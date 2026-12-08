@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { formatMoney } from '../../shared/money/formatMoney';
 import { MoneyText } from '../../shared/money/MoneyText';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import {
   ACCOUNTS_ARCHIVED_QUERY_KEY,
   ACCOUNTS_QUERY_KEY,
@@ -197,6 +198,24 @@ export function TransactionsPage() {
   const dayGroups = useMemo(() => groupTransactionsByDate(transactions), [transactions]);
   const totalElements = transactionsQuery.data?.pages[0]?.totalElements ?? 0;
   const totals = transactionsQuery.data?.pages[0]?.totals;
+
+  const shouldCheckActiveAccounts =
+    !hasUrlValidationError &&
+    !transactionsQuery.isLoading &&
+    !transactionsQuery.isError &&
+    transactions.length === 0 &&
+    !filtersActive &&
+    !filters.q;
+
+  const activeAccountsQuery = useQuery({
+    queryKey: ACCOUNTS_QUERY_KEY,
+    queryFn: () => listAccounts(false),
+    enabled: shouldCheckActiveAccounts,
+    retry: false,
+  });
+
+  const hasNoActiveAccounts =
+    activeAccountsQuery.isSuccess && (activeAccountsQuery.data?.accounts.length ?? 0) === 0;
 
   const {
     hasNextPage,
@@ -626,52 +645,33 @@ export function TransactionsPage() {
 
             {transactions.length === 0 ? (
               filtersActive ? (
-                <section className="monei-card space-y-4 p-6 text-center">
-                  <h2 className="text-lg font-semibold text-monei-text">
-                    No encontramos movimientos con estos filtros
-                  </h2>
-                  <p className="text-sm text-monei-muted">
-                    Prueba ajustando el rango de fechas, categorías o cuentas seleccionadas.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={clearAllFilters}
-                    className="monei-btn-primary w-full px-4 py-3 text-base"
-                  >
-                    Limpiar filtros
-                  </button>
-                </section>
+                <EmptyState
+                  icon="search"
+                  title="No encontramos movimientos con estos filtros"
+                  description="Prueba ajustando el rango de fechas, categorías o cuentas seleccionadas."
+                  action={{ label: 'Limpiar filtros', onClick: clearAllFilters }}
+                />
               ) : filters.q ? (
-                <section className="monei-card space-y-4 p-6 text-center">
-                  <h2 className="text-lg font-semibold text-monei-text">
-                    No encontramos movimientos para «{filters.q}»
-                  </h2>
-                  <p className="text-sm text-monei-muted">
-                    Prueba con otras palabras o revisa la búsqueda.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleClearSearch}
-                    className="monei-btn-primary w-full px-4 py-3 text-base"
-                  >
-                    Ver todos los movimientos
-                  </button>
-                </section>
+                <EmptyState
+                  icon="search"
+                  title={`No encontramos movimientos para «${filters.q}»`}
+                  description="Prueba con otras palabras o revisa la búsqueda."
+                  action={{ label: 'Ver todos los movimientos', onClick: handleClearSearch }}
+                />
+              ) : hasNoActiveAccounts ? (
+                <EmptyState
+                  icon="accounts"
+                  title="Aún no tienes movimientos registrados"
+                  description="Primero crea una cuenta con su saldo inicial para empezar a registrar tus gastos e ingresos."
+                  action={{ label: 'Crear mi primera cuenta', to: '/cuentas' }}
+                />
               ) : (
-                <section className="monei-card space-y-4 p-6 text-center">
-                  <h2 className="text-lg font-semibold text-monei-text">
-                    Aún no tienes movimientos registrados
-                  </h2>
-                  <p className="text-sm text-monei-muted">
-                    Registra tu primer gasto o ingreso para comenzar a seguir el estado de tus cuentas.
-                  </p>
-                  <Link
-                    to="/movimientos/nuevo"
-                    className="monei-btn-primary w-full px-4 py-3 text-base"
-                  >
-                    Registrar mi primer movimiento
-                  </Link>
-                </section>
+                <EmptyState
+                  icon="transactions"
+                  title="Aún no tienes movimientos registrados"
+                  description="Cuando registres tu primer gasto, ingreso o transferencia, lo verás aquí ordenado por fecha."
+                  action={{ label: 'Registrar mi primer movimiento', to: '/movimientos/nuevo' }}
+                />
               )
             ) : (
               <>

@@ -10,6 +10,7 @@ import {
 } from 'recharts';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { formatMoney } from '../../shared/money/formatMoney';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { type CurrencyCode } from '../accounts/accountsApi';
 import {
   formatCompactAxisValue,
@@ -23,6 +24,7 @@ import {
 interface MonthlyTrendSectionProps {
   month: string;
   currency?: CurrencyCode;
+  hasAccounts?: boolean;
 }
 
 interface MonthlyTrendChartRow extends MonthlyTrendItem {
@@ -88,6 +90,7 @@ function TrendChartTooltip({ active, payload, currency }: TrendChartTooltipProps
 export function MonthlyTrendSection({
   month,
   currency = 'COP',
+  hasAccounts = true,
 }: MonthlyTrendSectionProps) {
   const trendQuery = useQuery({
     queryKey: [...STATS_QUERY_KEY, 'monthly-trend', month],
@@ -152,6 +155,18 @@ export function MonthlyTrendSection({
             {trendQuery.isFetching ? 'Reintentando…' : 'Reintentar'}
           </button>
         </div>
+      ) : !hasAnyMovement ? (
+        <EmptyState
+          compact
+          icon="stats"
+          title="Aún no tienes ingresos ni gastos en estos 6 meses."
+          description="Cuando registres movimientos, verás aquí cómo evolucionan tus ingresos y gastos mes a mes."
+          action={
+            hasAccounts
+              ? { label: 'Registrar mi primer movimiento', to: '/movimientos/nuevo' }
+              : { label: 'Crear mi primera cuenta', to: '/cuentas' }
+          }
+        />
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
@@ -191,7 +206,7 @@ export function MonthlyTrendSection({
                   axisLine={false}
                   tick={{ fill: 'var(--monei-text-muted)', fontSize: 11 }}
                   tickFormatter={(value) => formatCompactAxisValue(Number(value))}
-                  domain={hasAnyMovement ? [0, 'auto'] : [0, 1]}
+                  domain={[0, 'auto']}
                 />
                 <Tooltip
                   cursor={{ fill: 'var(--monei-border)' }}
@@ -222,12 +237,6 @@ export function MonthlyTrendSection({
               </BarChart>
             </ResponsiveContainer>
           </div>
-
-          {!hasAnyMovement ? (
-            <p className="rounded-2xl border border-monei-border bg-monei-elevated/40 px-4 py-3 text-center text-xs text-monei-muted">
-              Aún no tienes ingresos ni gastos en estos 6 meses. Cuando registres movimientos, verás tu tendencia aquí.
-            </p>
-          ) : null}
 
           <ul className="sr-only" aria-label="Resumen mensual de los últimos 6 meses">
             {chartData.map((item) => (

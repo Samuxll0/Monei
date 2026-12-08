@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { useOptionalSettings } from '../settings/useSettings';
 import { AccountForm, AccountTypeIcon } from './AccountForm';
@@ -348,27 +349,12 @@ export function AccountsPage() {
             ) : null}
 
             {accounts.length === 0 && !isFormOpen ? (
-              <section className="rounded-[24px] border-2 border-dashed border-monei-border-strong bg-monei-surface/60 p-7 text-center">
-                <div
-                  aria-hidden="true"
-                  className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-monei-border-strong bg-monei-elevated text-xl font-semibold text-monei-lime"
-                >
-                  +
-                </div>
-                <p className="text-base font-semibold text-monei-text">
-                  Crea tu primera cuenta para empezar
-                </p>
-                <p className="mt-1 text-sm text-monei-muted">
-                  La primera cuenta que registres quedará marcada como predeterminada.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleOpenCreateForm}
-                  className="monei-btn-primary mt-5 w-full px-4 py-3 text-base"
-                >
-                  Crear primera cuenta
-                </button>
-              </section>
+              <EmptyState
+                icon="accounts"
+                title="Crea tu primera cuenta para empezar"
+                description="Aquí verás el saldo de tu efectivo, bancos, billeteras digitales y tarjetas. La primera cuenta que registres quedará marcada como predeterminada."
+                action={{ label: 'Crear mi primera cuenta', onClick: handleOpenCreateForm }}
+              />
             ) : null}
 
             {accounts.length > 0 ? (

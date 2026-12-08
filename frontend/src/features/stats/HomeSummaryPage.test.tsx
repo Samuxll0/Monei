@@ -72,6 +72,35 @@ function buildEmptyTopExpensesResponse() {
   );
 }
 
+function buildSingleAccountResponse() {
+  return new Response(
+    JSON.stringify({
+      accounts: [
+        {
+          id: 1,
+          name: 'Efectivo',
+          type: 'CASH',
+          currency: 'COP',
+          initialBalance: 0,
+          balance: 0,
+          archived: false,
+          isDefault: true,
+          hasTransactions: false,
+          createdAt: '2026-12-01T10:00:00Z',
+          updatedAt: '2026-12-01T10:00:00Z',
+        },
+      ],
+      summary: {
+        totalBalance: 0,
+        currency: 'COP',
+        hasMultipleCurrencies: false,
+        warning: null,
+      },
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
+  );
+}
+
 describe('HomeSummaryPage (HU-7.1)', () => {
   const originalResizeObserver = globalThis.ResizeObserver;
 
@@ -99,6 +128,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/accounts') {
+        return buildSingleAccountResponse();
+      }
       if (url.startsWith('/api/v1/stats/expenses-by-category')) {
         return new Response(JSON.stringify([]), {
           status: 200,
@@ -162,6 +194,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/accounts') {
+        return buildSingleAccountResponse();
+      }
       if (url.startsWith('/api/v1/stats/expenses-by-category')) {
         return new Response(JSON.stringify([]), {
           status: 200,
@@ -246,6 +281,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
   it('muestra ceros y aviso amigable cuando el mes no tiene movimientos', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/accounts') {
+        return buildSingleAccountResponse();
+      }
       if (url.startsWith('/api/v1/stats/expenses-by-category')) {
         return new Response(JSON.stringify([]), {
           status: 200,
@@ -282,7 +320,7 @@ describe('HomeSummaryPage (HU-7.1)', () => {
     expect(
       screen.getByText('Aún no tienes ingresos ni gastos en este mes.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Registrar movimiento' })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Registrar mi primer movimiento' })[0]).toHaveAttribute(
       'href',
       '/movimientos/nuevo',
     );
@@ -291,6 +329,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
   it('muestra balance negativo con tono visual e indicador textual', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/accounts') {
+        return buildSingleAccountResponse();
+      }
       if (url.startsWith('/api/v1/stats/expenses-by-category')) {
         return new Response(JSON.stringify([]), {
           status: 200,
@@ -332,6 +373,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
     let summaryCalls = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/accounts') {
+        return buildSingleAccountResponse();
+      }
       if (url.startsWith('/api/v1/stats/expenses-by-category')) {
         return new Response(JSON.stringify([]), {
           status: 200,
@@ -383,6 +427,9 @@ describe('HomeSummaryPage (HU-7.1)', () => {
   it('muestra el rango real del período cuando empieza en día distinto de 1 (HU-8.2)', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input.toString();
+      if (url === '/api/v1/accounts') {
+        return buildSingleAccountResponse();
+      }
       if (url.startsWith('/api/v1/stats/expenses-by-category')) {
         return new Response(JSON.stringify([]), {
           status: 200,

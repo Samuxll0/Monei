@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { formatMoney } from '../../shared/money/formatMoney';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { type CurrencyCode } from '../accounts/accountsApi';
 import {
   formatMonthLabel,
@@ -13,6 +14,7 @@ import {
 interface PeriodComparisonSectionProps {
   month: string;
   currency?: CurrencyCode;
+  hasAccounts?: boolean;
 }
 
 interface ComparisonBadge {
@@ -93,6 +95,7 @@ function formatSignedDifferenceMoney(amount: number, currency: CurrencyCode): st
 export function PeriodComparisonSection({
   month,
   currency = 'COP',
+  hasAccounts = true,
 }: PeriodComparisonSectionProps) {
   const comparisonQuery = useQuery({
     queryKey: [...STATS_QUERY_KEY, 'comparison', month],
@@ -152,14 +155,17 @@ export function PeriodComparisonSection({
           </button>
         </div>
       ) : !comparison || comparison.categories.length === 0 ? (
-        <div className="rounded-2xl border border-monei-border bg-monei-elevated/40 px-4 py-6 text-center">
-          <p className="text-sm font-semibold text-monei-text">
-            No hay gastos registrados en ninguno de los dos meses para comparar.
-          </p>
-          <p className="mt-1 text-xs text-monei-muted">
-            Cuando registres gastos en alguno de los dos períodos, verás aquí la variación por categoría.
-          </p>
-        </div>
+        <EmptyState
+          compact
+          icon="stats"
+          title="No hay gastos registrados en ninguno de los dos meses para comparar."
+          description="Cuando registres gastos en alguno de los dos períodos, verás aquí la variación por categoría."
+          action={
+            hasAccounts
+              ? { label: 'Registrar mi primer movimiento', to: '/movimientos/nuevo' }
+              : { label: 'Crear mi primera cuenta', to: '/cuentas' }
+          }
+        />
       ) : (
         (() => {
           const currentShort = formatShortMonthLabel(comparison.currentMonth);

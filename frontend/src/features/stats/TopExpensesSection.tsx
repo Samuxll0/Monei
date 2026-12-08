@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { type CurrencyCode } from '../accounts/accountsApi';
 import { CategoryIcon } from '../categories/CategoryIcon';
 import { useOptionalSettings } from '../settings/useSettings';
@@ -17,6 +18,7 @@ interface TopExpensesSectionProps {
   periodStart: string;
   periodEnd: string;
   currency?: CurrencyCode;
+  hasAccounts?: boolean;
 }
 
 function getTopExpensesErrorMessage(error: unknown): string {
@@ -34,6 +36,7 @@ export function TopExpensesSection({
   periodStart,
   periodEnd,
   currency,
+  hasAccounts = true,
 }: TopExpensesSectionProps) {
   const settings = useOptionalSettings();
   const resolvedCurrency = currency ?? settings?.mainCurrency ?? 'COP';
@@ -97,14 +100,17 @@ export function TopExpensesSection({
           </button>
         </div>
       ) : isEmpty ? (
-        <div className="rounded-2xl border border-monei-border bg-monei-elevated/40 px-4 py-6 text-center">
-          <p className="text-sm font-semibold text-monei-text">
-            No hay gastos registrados en este período.
-          </p>
-          <p className="mt-1 text-xs text-monei-muted">
-            Cuando registres gastos, verás aquí tus movimientos y categorías más altas.
-          </p>
-        </div>
+        <EmptyState
+          compact
+          icon="stats"
+          title="No hay gastos registrados en este período."
+          description="Cuando registres gastos, verás aquí tus movimientos y categorías más altas."
+          action={
+            hasAccounts
+              ? { label: 'Registrar mi primer movimiento', to: '/movimientos/nuevo' }
+              : { label: 'Crear mi primera cuenta', to: '/cuentas' }
+          }
+        />
       ) : (
         <div className="space-y-5">
           <div className="space-y-2.5">

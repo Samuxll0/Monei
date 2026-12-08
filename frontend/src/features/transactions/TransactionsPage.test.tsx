@@ -169,6 +169,34 @@ describe('Listado de movimientos (HU-6.1)', () => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      if (url === '/api/v1/accounts') {
+        return new Response(
+          JSON.stringify({
+            accounts: [
+              {
+                id: 10,
+                name: 'Efectivo',
+                type: 'CASH',
+                currency: 'COP',
+                initialBalance: 0,
+                balance: 0,
+                archived: false,
+                isDefault: true,
+                hasTransactions: false,
+                createdAt: '2026-04-01T10:00:00Z',
+                updatedAt: '2026-04-01T10:00:00Z',
+              },
+            ],
+            summary: {
+              totalBalance: 0,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       throw new Error(`Unexpected fetch: ${url}`);
     });
 
@@ -253,6 +281,34 @@ describe('Listado de movimientos (HU-6.1)', () => {
           headers: { 'Content-Type': 'application/json' },
         });
       }
+      if (url === '/api/v1/accounts') {
+        return new Response(
+          JSON.stringify({
+            accounts: [
+              {
+                id: 10,
+                name: 'Efectivo',
+                type: 'CASH',
+                currency: 'COP',
+                initialBalance: 0,
+                balance: 0,
+                archived: false,
+                isDefault: true,
+                hasTransactions: false,
+                createdAt: '2026-04-01T10:00:00Z',
+                updatedAt: '2026-04-01T10:00:00Z',
+              },
+            ],
+            summary: {
+              totalBalance: 0,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
       throw new Error(`Unexpected fetch: ${url}`);
     });
 
@@ -335,6 +391,34 @@ describe('Listado de movimientos (HU-6.1)', () => {
             size: 20,
             totalElements: 2,
             hasNext: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts') {
+        return new Response(
+          JSON.stringify({
+            accounts: [
+              {
+                id: 10,
+                name: 'Efectivo',
+                type: 'CASH',
+                currency: 'COP',
+                initialBalance: 0,
+                balance: 0,
+                archived: false,
+                isDefault: true,
+                hasTransactions: false,
+                createdAt: '2026-04-01T10:00:00Z',
+                updatedAt: '2026-04-01T10:00:00Z',
+              },
+            ],
+            summary: {
+              totalBalance: 0,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         );

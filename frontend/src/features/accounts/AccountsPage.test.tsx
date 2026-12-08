@@ -204,7 +204,7 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
       await screen.findByText('Crea tu primera cuenta para empezar'),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Crear primera cuenta' }));
+    await user.click(screen.getByRole('button', { name: 'Crear mi primera cuenta' }));
 
     expect(screen.getByRole('button', { name: /Efectivo/i })).toHaveAttribute(
       'aria-pressed',

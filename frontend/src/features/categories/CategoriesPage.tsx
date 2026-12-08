@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { CategoryForm } from './CategoryForm';
 import { CategoryIcon } from './CategoryIcon';
@@ -301,14 +302,12 @@ export function CategoriesPage() {
               </button>
             </div>
           ) : categories.length === 0 ? (
-            <div className="rounded-[24px] border-2 border-dashed border-monei-border-strong bg-monei-surface/60 p-6 text-center">
-              <p className="text-base font-semibold text-monei-text">
-                No tienes categorías en esta pestaña
-              </p>
-              <p className="mt-1 text-sm text-monei-muted">
-                Tus categorías predeterminadas aparecerán aquí cuando estén disponibles.
-              </p>
-            </div>
+            <EmptyState
+              icon="categories"
+              title="No tienes categorías en esta pestaña"
+              description="Aquí aparecerán tus categorías para organizar gastos e ingresos. Puedes crear una personalizada cuando quieras."
+              action={{ label: 'Crear categoría', onClick: openCreateRoot }}
+            />
           ) : (
             <ul className="space-y-3">
               {categories.map((category) => {

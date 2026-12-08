@@ -4,6 +4,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { formatMoney } from '../../shared/money/formatMoney';
 import { MoneyText } from '../../shared/money/MoneyText';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { type CurrencyCode } from '../accounts/accountsApi';
 import {
   buildCategoryTransactionsUrl,
@@ -18,6 +19,7 @@ interface ExpensesByCategorySectionProps {
   periodStart: string;
   periodEnd: string;
   currency?: CurrencyCode;
+  hasAccounts?: boolean;
 }
 
 interface CategoryTooltipEntry {
@@ -71,6 +73,7 @@ export function ExpensesByCategorySection({
   periodStart,
   periodEnd,
   currency = 'COP',
+  hasAccounts = true,
 }: ExpensesByCategorySectionProps) {
   const navigate = useNavigate();
 
@@ -134,14 +137,17 @@ export function ExpensesByCategorySection({
           </button>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-monei-border bg-monei-elevated/40 px-4 py-6 text-center">
-          <p className="text-sm font-semibold text-monei-text">
-            No hay gastos registrados en este período.
-          </p>
-          <p className="mt-1 text-xs text-monei-muted">
-            Cuando registres gastos, verás aquí cómo se reparten por categoría.
-          </p>
-        </div>
+        <EmptyState
+          compact
+          icon="stats"
+          title="No hay gastos registrados en este período."
+          description="Cuando registres gastos, verás aquí cómo se reparten por categoría."
+          action={
+            hasAccounts
+              ? { label: 'Registrar mi primer movimiento', to: '/movimientos/nuevo' }
+              : { label: 'Crear mi primera cuenta', to: '/cuentas' }
+          }
+        />
       ) : (
         <div className="space-y-4">
           <div aria-hidden="true" className="h-56 w-full">

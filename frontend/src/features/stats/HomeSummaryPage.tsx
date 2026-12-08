@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiRequestError } from '../../shared/api/httpClient';
 import { MoneyText } from '../../shared/money/MoneyText';
+import { EmptyState } from '../../shared/ui/EmptyState';
+import { ACCOUNTS_QUERY_KEY, listAccounts } from '../accounts/accountsApi';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { useOptionalSettings } from '../settings/useSettings';
 import { ExpensesByCategorySection } from './ExpensesByCategorySection';
@@ -60,6 +62,19 @@ export function HomeSummaryPage() {
       return shiftYearMonth(prev, 1);
     });
   };
+
+  const accountsQuery = useQuery({
+    queryKey: ACCOUNTS_QUERY_KEY,
+    queryFn: () => listAccounts(false),
+    retry: false,
+  });
+
+  const hasAccounts = !(
+    accountsQuery.isSuccess && (accountsQuery.data?.accounts.length ?? 0) === 0
+  );
+  const emptyMovementAction = hasAccounts
+    ? { label: 'Registrar mi primer movimiento', to: '/movimientos/nuevo' }
+    : { label: 'Crear mi primera cuenta', to: '/cuentas' };
 
   const summary = summaryQuery.data;
   const fallbackPeriod = getPeriodForMonth(selectedMonth, monthStartDay);
@@ -259,20 +274,16 @@ export function HomeSummaryPage() {
             </div>
 
             {isEmptyMonth ? (
-              <section className="monei-card space-y-3 p-5 text-center">
-                <p className="text-sm font-medium text-monei-text">
-                  Aún no tienes ingresos ni gastos en este mes.
-                </p>
-                <p className="text-xs text-monei-muted">
-                  Registra un movimiento para empezar a ver cómo evoluciona tu balance.
-                </p>
-                <Link
-                  to="/movimientos/nuevo"
-                  className="monei-btn-primary w-full px-4 py-3 text-sm"
-                >
-                  Registrar movimiento
-                </Link>
-              </section>
+              <EmptyState
+                icon="stats"
+                title="Aún no tienes ingresos ni gastos en este mes."
+                description={
+                  hasAccounts
+                    ? 'Registra un movimiento para empezar a ver cómo evoluciona tu balance del período.'
+                    : 'Crea tu primera cuenta para empezar a registrar movimientos y ver tu balance.'
+                }
+                action={emptyMovementAction}
+              />
             ) : (
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <Link
@@ -291,17 +302,27 @@ export function HomeSummaryPage() {
           periodStart={periodStart}
           periodEnd={periodEnd}
           currency={currency}
+          hasAccounts={hasAccounts}
         />
 
-        <MonthlyTrendSection month={selectedMonth} currency={currency} />
+        <MonthlyTrendSection
+          month={selectedMonth}
+          currency={currency}
+          hasAccounts={hasAccounts}
+        />
 
-        <PeriodComparisonSection month={selectedMonth} currency={currency} />
+        <PeriodComparisonSection
+          month={selectedMonth}
+          currency={currency}
+          hasAccounts={hasAccounts}
+        />
 
         <TopExpensesSection
           month={selectedMonth}
           periodStart={periodStart}
           periodEnd={periodEnd}
           currency={currency}
+          hasAccounts={hasAccounts}
         />
       </div>
     </main>
