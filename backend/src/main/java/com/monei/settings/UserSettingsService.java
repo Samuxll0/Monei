@@ -1,5 +1,6 @@
 package com.monei.settings;
 
+import com.monei.accounts.AccountRepository;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
 import com.monei.settings.dto.UpdateUserSettingsRequest;
@@ -28,12 +29,15 @@ public class UserSettingsService {
 
     private final UserSettingsRepository userSettingsRepository;
     private final UserRepository userRepository;
+    private final AccountRepository accountRepository;
 
     public UserSettingsService(
             UserSettingsRepository userSettingsRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            AccountRepository accountRepository) {
         this.userSettingsRepository = userSettingsRepository;
         this.userRepository = userRepository;
+        this.accountRepository = accountRepository;
     }
 
     @Transactional
@@ -95,6 +99,14 @@ public class UserSettingsService {
                         errors);
             }
 
+            if (Boolean.TRUE.equals(request.onboardingCompleted())
+                    && !accountRepository.existsByUserIdAndArchivedFalse(userId)) {
+                throw new ApiException(
+                        HttpStatus.CONFLICT,
+                        "ONBOARDING_REQUIRES_ACCOUNT",
+                        "Debes crear al menos una cuenta activa antes de finalizar la configuración inicial.");
+            }
+
             if (nextCurrency != null) {
                 settings.changeMainCurrency(nextCurrency);
             }
@@ -109,6 +121,9 @@ public class UserSettingsService {
             }
             if (request.tutorialCompleted() != null) {
                 settings.changeTutorialCompleted(request.tutorialCompleted());
+            }
+            if (request.onboardingCompleted() != null) {
+                settings.changeOnboardingCompleted(request.onboardingCompleted());
             }
         }
 

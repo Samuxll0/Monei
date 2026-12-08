@@ -56,6 +56,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const monthStartDay: number = settingsQuery.data?.monthStartDay ?? 1;
   const theme: ThemeOption = settingsQuery.data?.theme ?? readStoredTheme() ?? 'SYSTEM';
   const tutorialCompleted: boolean = settingsQuery.data?.tutorialCompleted ?? false;
+  const onboardingCompleted: boolean = settingsQuery.data?.onboardingCompleted ?? false;
 
   useEffect(() => {
     if (isRestoring) {
@@ -104,6 +105,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       monthStartDay,
       theme,
       tutorialCompleted,
+      onboardingCompleted,
       isLoading: isAuthenticated && settingsQuery.isLoading,
       isError: isAuthenticated && settingsQuery.isError,
       isFetching: settingsQuery.isFetching,
@@ -126,6 +128,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       monthStartDay,
       theme,
       tutorialCompleted,
+      onboardingCompleted,
       refetch,
       updateSettings,
       updateMutation.isPending,

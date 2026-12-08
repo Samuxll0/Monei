@@ -5,11 +5,9 @@ import { ApiRequestError } from '../../shared/api/httpClient';
 import { ProfileMenu } from '../auth/ProfileMenu';
 import { CategoryForm } from './CategoryForm';
 import { CategoryIcon } from './CategoryIcon';
+import { DeleteCategoryDialog } from './DeleteCategoryDialog';
 import {
-  DeleteCategoryDialog,
-  type ReplacementCategoryOption,
-} from './DeleteCategoryDialog';
-import {
+  buildReplacementOptions,
   CATEGORIES_QUERY_KEY,
   createCategory,
   deleteCategory,
@@ -25,47 +23,6 @@ const CATEGORY_TABS: ReadonlyArray<{ type: CategoryType; label: string }> = [
   { type: 'EXPENSE', label: 'Gastos' },
   { type: 'INCOME', label: 'Ingresos' },
 ];
-
-function buildReplacementOptions(
-  categories: readonly CategoryItem[],
-  target: CategoryItem | null,
-): ReplacementCategoryOption[] {
-  if (!target) {
-    return [];
-  }
-
-  const excludedIds = new Set<number>([
-    target.id,
-    ...target.children.map((child) => child.id),
-  ]);
-
-  const options: ReplacementCategoryOption[] = [];
-  for (const root of categories) {
-    if (root.type !== target.type) {
-      continue;
-    }
-    if (!excludedIds.has(root.id)) {
-      options.push({ id: root.id, label: root.name });
-    }
-    for (const child of root.children) {
-      if (!excludedIds.has(child.id)) {
-        options.push({ id: child.id, label: `${root.name} › ${child.name}` });
-      }
-    }
-  }
-
-  return options.sort((a, b) => {
-    const aIsDefault = categories.some((c) => c.id === a.id && c.isDefault);
-    const bIsDefault = categories.some((c) => c.id === b.id && c.isDefault);
-    if (aIsDefault && !bIsDefault) {
-      return -1;
-    }
-    if (!aIsDefault && bIsDefault) {
-      return 1;
-    }
-    return 0;
-  });
-}
 
 export function CategoriesPage() {
   const queryClient = useQueryClient();

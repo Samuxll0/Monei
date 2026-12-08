@@ -1,10 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type CategoryItem } from './categoriesApi';
-
-export interface ReplacementCategoryOption {
-  id: number;
-  label: string;
-}
+import { type CategoryItem, type ReplacementCategoryOption } from './categoriesApi';
 
 interface DeleteCategoryDialogProps {
   category: CategoryItem;

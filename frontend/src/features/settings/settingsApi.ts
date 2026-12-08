@@ -21,6 +21,7 @@ export interface UpdateSettingsPayload {
   monthStartDay?: number;
   theme?: ThemeOption;
   tutorialCompleted?: boolean;
+  onboardingCompleted?: boolean;
 }
 
 export interface CurrencyOption {

@@ -10,6 +10,7 @@ import { RutaProtegida } from './features/auth/RutaProtegida';
 import { VerifyEmailPage } from './features/auth/VerifyEmailPage';
 import { AccountsPage } from './features/accounts/AccountsPage';
 import { CategoriesPage } from './features/categories/CategoriesPage';
+import { OnboardingWizardPage } from './features/onboarding/OnboardingWizardPage';
 import { TutorialPage } from './features/onboarding/TutorialPage';
 import { ProfilePage } from './features/profile/ProfilePage';
 import { SettingsProvider } from './features/settings/SettingsContext';
@@ -39,6 +40,7 @@ export function App() {
                 <Route path="/perfil" element={<ProfilePage />} />
                 <Route path="/configuracion" element={<SettingsPage />} />
                 <Route path="/tutorial" element={<TutorialPage />} />
+                <Route path="/onboarding" element={<OnboardingWizardPage />} />
               </Route>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/registro" element={<RegisterPage />} />

@@ -8,5 +8,6 @@ public record UpdateUserSettingsRequest(
         String dateFormat,
         Integer monthStartDay,
         String theme,
-        Boolean tutorialCompleted) {
+        Boolean tutorialCompleted,
+        Boolean onboardingCompleted) {
 }

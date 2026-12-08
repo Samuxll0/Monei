@@ -9,6 +9,7 @@ export interface SettingsContextValue {
   monthStartDay: number;
   theme: ThemeOption;
   tutorialCompleted: boolean;
+  onboardingCompleted: boolean;
   isLoading: boolean;
   isError: boolean;
   isFetching: boolean;

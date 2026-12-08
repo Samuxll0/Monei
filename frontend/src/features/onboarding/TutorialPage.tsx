@@ -55,7 +55,9 @@ function getSafeReturnPath(state: unknown): string {
     from.startsWith('/') &&
     !from.startsWith('//') &&
     from !== '/tutorial' &&
-    !from.startsWith('/tutorial?')
+    !from.startsWith('/tutorial?') &&
+    from !== '/onboarding' &&
+    !from.startsWith('/onboarding?')
   ) {
     return from;
   }
@@ -149,7 +151,11 @@ export function TutorialPage() {
 
     setSaveError(null);
     try {
-      await updateSettings({ tutorialCompleted: true });
+      const updated = await updateSettings({ tutorialCompleted: true });
+      if (updated.onboardingCompleted === false) {
+        navigate('/onboarding', { replace: true, state: { from: returnTarget } });
+        return;
+      }
       navigate(returnTarget, { replace: true });
     } catch (err) {
       setSaveError(getTutorialErrorMessage(err));

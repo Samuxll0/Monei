@@ -93,6 +93,10 @@ public class UserSettings {
         this.tutorialCompleted = tutorialCompleted;
     }
 
+    public void changeOnboardingCompleted(boolean onboardingCompleted) {
+        this.onboardingCompleted = onboardingCompleted;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

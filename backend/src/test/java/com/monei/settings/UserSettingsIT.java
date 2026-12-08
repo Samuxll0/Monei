@@ -466,6 +466,91 @@ class UserSettingsIT extends AbstractTwoUserIntegrationTest {
         assertThat(readA.getBody().tutorialCompleted()).isTrue();
     }
 
+    @Test
+    void completesOnboardingWhenUserHasActiveAccountAndPersistsAcrossRelogin() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        ResponseEntity<AccountResponse> accountResponse = restTemplate.postForEntity(
+                "/api/v1/accounts",
+                new HttpEntity<>(
+                        new CreateAccountRequest("Efectivo", AccountType.CASH, new BigDecimal("50000.00"), null),
+                        bearerHeaders(userA)),
+                AccountResponse.class);
+        assertThat(accountResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        HttpResponse<String> patchOnboarding = patchSettings(userA.accessToken(), "{\"onboardingCompleted\":true}");
+        assertThat(patchOnboarding.statusCode()).isEqualTo(200);
+        UserSettingsResponse updated = objectMapper.readValue(patchOnboarding.body(), UserSettingsResponse.class);
+        assertThat(updated.onboardingCompleted()).isTrue();
+
+        ResponseEntity<Void> logoutResponse = restTemplate.postForEntity("/api/v1/auth/logout", null, Void.class);
+        assertThat(logoutResponse.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+
+        ResponseEntity<AccessTokenResponse> reloginResponse = restTemplate.postForEntity(
+                "/api/v1/auth/login",
+                new LoginRequest("ana@mail.com", "ClaveSegura123"),
+                AccessTokenResponse.class);
+        assertThat(reloginResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(reloginResponse.getBody()).isNotNull();
+
+        ResponseEntity<UserSettingsResponse> afterRelogin = getSettings(reloginResponse.getBody().accessToken());
+        assertThat(afterRelogin.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(afterRelogin.getBody()).isNotNull();
+        assertThat(afterRelogin.getBody().onboardingCompleted()).isTrue();
+    }
+
+    @Test
+    void rejectsCompletingOnboardingWithoutActiveAccounts() throws Exception {
+        TestUserSession userA = createAuthenticatedUser("Ana Gómez", "ana@mail.com", "ClaveSegura123");
+
+        HttpResponse<String> patchOnboarding = patchSettings(userA.accessToken(), "{\"onboardingCompleted\":true}");
+        assertThat(patchOnboarding.statusCode()).isEqualTo(409);
+        ApiErrorResponse error = objectMapper.readValue(patchOnboarding.body(), ApiErrorResponse.class);
+        assertThat(error.code()).isEqualTo("ONBOARDING_REQUIRES_ACCOUNT");
+
+        ResponseEntity<UserSettingsResponse> current = getSettings(userA.accessToken());
+        assertThat(current.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(current.getBody()).isNotNull();
+        assertThat(current.getBody().onboardingCompleted()).isFalse();
+    }
+
+    @Test
+    void isolatesOnboardingCompletedBetweenTwoUsers() throws Exception {
+        HttpResponse<String> unauthPatch = patchSettingsWithoutToken("{\"onboardingCompleted\":true}");
+        assertThat(unauthPatch.statusCode()).isEqualTo(401);
+
+        TestUserSession userA = createAuthenticatedUser("Usuario A", "usera@mail.com", "ClaveSegura123");
+        TestUserSession userB = createAuthenticatedUser("Usuario B", "userb@mail.com", "ClaveSegura123");
+
+        ResponseEntity<AccountResponse> accountA = restTemplate.postForEntity(
+                "/api/v1/accounts",
+                new HttpEntity<>(
+                        new CreateAccountRequest("Cuenta A", AccountType.BANK, new BigDecimal("10000.00"), null),
+                        bearerHeaders(userA)),
+                AccountResponse.class);
+        assertThat(accountA.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        HttpResponse<String> updateA = patchSettings(userA.accessToken(), "{\"onboardingCompleted\":true}");
+        assertThat(updateA.statusCode()).isEqualTo(200);
+        assertThat(objectMapper.readValue(updateA.body(), UserSettingsResponse.class).onboardingCompleted())
+                .isTrue();
+
+        HttpResponse<String> updateB = patchSettings(userB.accessToken(), "{\"onboardingCompleted\":true}");
+        assertThat(updateB.statusCode()).isEqualTo(409);
+        ApiErrorResponse errorB = objectMapper.readValue(updateB.body(), ApiErrorResponse.class);
+        assertThat(errorB.code()).isEqualTo("ONBOARDING_REQUIRES_ACCOUNT");
+
+        ResponseEntity<UserSettingsResponse> readB = getSettings(userB.accessToken());
+        assertThat(readB.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readB.getBody()).isNotNull();
+        assertThat(readB.getBody().onboardingCompleted()).isFalse();
+
+        ResponseEntity<UserSettingsResponse> readA = getSettings(userA.accessToken());
+        assertThat(readA.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(readA.getBody()).isNotNull();
+        assertThat(readA.getBody().onboardingCompleted()).isTrue();
+    }
+
     private ResponseEntity<UserSettingsResponse> getSettings(String accessToken) {
         return restTemplate.exchange(
                 "/api/v1/settings",

@@ -103,6 +103,52 @@ export async function updateCategory(
   });
 }
 
+export interface ReplacementCategoryOption {
+  id: number;
+  label: string;
+}
+
+export function buildReplacementOptions(
+  categories: readonly CategoryItem[],
+  target: CategoryItem | null,
+): ReplacementCategoryOption[] {
+  if (!target) {
+    return [];
+  }
+
+  const excludedIds = new Set<number>([
+    target.id,
+    ...target.children.map((child) => child.id),
+  ]);
+
+  const options: ReplacementCategoryOption[] = [];
+  for (const root of categories) {
+    if (root.type !== target.type) {
+      continue;
+    }
+    if (!excludedIds.has(root.id)) {
+      options.push({ id: root.id, label: root.name });
+    }
+    for (const child of root.children) {
+      if (!excludedIds.has(child.id)) {
+        options.push({ id: child.id, label: `${root.name} › ${child.name}` });
+      }
+    }
+  }
+
+  return options.sort((a, b) => {
+    const aIsDefault = categories.some((c) => c.id === a.id && c.isDefault);
+    const bIsDefault = categories.some((c) => c.id === b.id && c.isDefault);
+    if (aIsDefault && !bIsDefault) {
+      return -1;
+    }
+    if (!aIsDefault && bIsDefault) {
+      return 1;
+    }
+    return 0;
+  });
+}
+
 export async function deleteCategory(id: number, reassignTo?: number | null): Promise<void> {
   const path =
     reassignTo != null

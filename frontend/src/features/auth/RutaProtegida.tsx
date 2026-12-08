@@ -38,13 +38,30 @@ export function RutaProtegida({ children }: RutaProtegidaProps) {
   }
 
   const isTutorialRoute = location.pathname === '/tutorial';
-  if (settingsContext?.settings?.tutorialCompleted === false && !isTutorialRoute) {
+  const isOnboardingRoute = location.pathname === '/onboarding';
+  const isTutorialReplay =
+    isTutorialRoute && new URLSearchParams(location.search).get('modo') === 'repetir';
+  const settings = settingsContext?.settings ?? null;
+
+  if (settings?.tutorialCompleted === false && !isTutorialRoute) {
     const requestedPath = `${location.pathname}${location.search}${location.hash}`;
     return <Navigate to="/tutorial" replace state={{ from: requestedPath }} />;
   }
 
+  if (
+    settings &&
+    settings.tutorialCompleted !== false &&
+    settings.onboardingCompleted === false &&
+    !isOnboardingRoute &&
+    !isTutorialReplay
+  ) {
+    const requestedPath = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to="/onboarding" replace state={{ from: requestedPath }} />;
+  }
+
   const hideQuickAddFab =
     isTutorialRoute ||
+    isOnboardingRoute ||
     location.pathname === '/movimientos/nuevo' ||
     /^\/movimientos\/\d+\/editar$/.test(location.pathname);
 
