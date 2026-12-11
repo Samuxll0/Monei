@@ -863,6 +863,153 @@ class AccountIT extends AbstractTwoUserIntegrationTest {
     }
 
     @Test
+    void setsDefaultAccountEnsuringOnlyOneDefaultPerUserAndRejectsArchived() {
+        TestUserSession userA = createAuthenticatedUser("Ana Default", "ana.default@mail.com", "ClaveSegura123");
+
+        AccountResponse cash = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Efectivo","type":"CASH","initialBalance":50000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        AccountResponse nequi = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Nequi","type":"DIGITAL_WALLET","initialBalance":120000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        AccountResponse archivedBank = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Banco Viejo","type":"BANK","initialBalance":10000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        assertThat(cash).isNotNull();
+        assertThat(nequi).isNotNull();
+        assertThat(archivedBank).isNotNull();
+        assertThat(cash.isDefault()).isTrue();
+        assertThat(nequi.isDefault()).isFalse();
+
+        // Crear movimiento en Banco Viejo para que DELETE lo archive
+        jdbcTemplate.update(
+                """
+                INSERT INTO transactions (user_id, account_id, amount, currency, occurred_on)
+                VALUES (?, ?, ?, 'COP', '2026-12-01')
+                """,
+                userA.userId(),
+                archivedBank.id(),
+                new BigDecimal("1000.00"));
+        ResponseEntity<DeleteAccountResponse> archiveResp = restTemplate.exchange(
+                "/api/v1/accounts/" + archivedBank.id(),
+                HttpMethod.DELETE,
+                new HttpEntity<>(bearerHeaders(userA.accessToken())),
+                DeleteAccountResponse.class);
+        assertThat(archiveResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(archiveResp.getBody()).isNotNull();
+        assertThat(archiveResp.getBody().archived()).isTrue();
+
+        ResponseEntity<AccountWithBalanceResponse> setDefaultResponse = restTemplate.exchange(
+                "/api/v1/accounts/" + nequi.id() + "/default",
+                HttpMethod.POST,
+                new HttpEntity<>(bearerHeaders(userA.accessToken())),
+                AccountWithBalanceResponse.class);
+        assertThat(setDefaultResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(setDefaultResponse.getBody()).isNotNull();
+        assertThat(setDefaultResponse.getBody().id()).isEqualTo(nequi.id());
+        assertThat(setDefaultResponse.getBody().isDefault()).isTrue();
+
+        ResponseEntity<AccountWithBalanceResponse> idempotentResponse = restTemplate.exchange(
+                "/api/v1/accounts/" + nequi.id() + "/default",
+                HttpMethod.POST,
+                new HttpEntity<>(bearerHeaders(userA.accessToken())),
+                AccountWithBalanceResponse.class);
+        assertThat(idempotentResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(idempotentResponse.getBody()).isNotNull();
+        assertThat(idempotentResponse.getBody().isDefault()).isTrue();
+
+        AccountsListResponse activeList = getAccounts(userA.accessToken(), "/api/v1/accounts").getBody();
+        assertThat(activeList).isNotNull();
+        assertThat(activeList.accounts())
+                .filteredOn(AccountWithBalanceResponse::isDefault)
+                .extracting(AccountWithBalanceResponse::id)
+                .containsExactly(nequi.id());
+        assertThat(accountRepository.findAllByUserId(userA.userId()))
+                .filteredOn(Account::isDefault)
+                .extracting(Account::getId)
+                .containsExactly(nequi.id());
+
+        ResponseEntity<ApiErrorResponse> archivedDefaultAttempt = restTemplate.exchange(
+                "/api/v1/accounts/" + archivedBank.id() + "/default",
+                HttpMethod.POST,
+                new HttpEntity<>(bearerHeaders(userA.accessToken())),
+                ApiErrorResponse.class);
+        assertThat(archivedDefaultAttempt.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(archivedDefaultAttempt.getBody()).isNotNull();
+        assertThat(archivedDefaultAttempt.getBody().code()).isEqualTo("ACCOUNT_ARCHIVED");
+        assertThat(accountRepository.findAllByUserId(userA.userId()))
+                .filteredOn(Account::isDefault)
+                .extracting(Account::getId)
+                .containsExactly(nequi.id());
+    }
+
+    @Test
+    void twoUsersCannotSetDefaultOnForeignAccountAndReturns404() {
+        TestUserSession userA = createAuthenticatedUser("Ana Prop", "ana.prop@mail.com", "ClaveSegura123");
+        TestUserSession userB = createAuthenticatedUser("Beto Intruso", "beto.intruso@mail.com", "ClaveSegura123");
+
+        AccountResponse firstA = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Efectivo A","type":"CASH","initialBalance":10000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        AccountResponse secondA = postJson(
+                        userA.accessToken(),
+                        """
+                        {"name":"Nequi A","type":"DIGITAL_WALLET","initialBalance":20000.00}
+                        """,
+                        AccountResponse.class)
+                .getBody();
+        assertThat(firstA).isNotNull();
+        assertThat(secondA).isNotNull();
+
+        ResponseEntity<ApiErrorResponse> foreignAttempt = restTemplate.exchange(
+                "/api/v1/accounts/" + secondA.id() + "/default",
+                HttpMethod.POST,
+                new HttpEntity<>(bearerHeaders(userB.accessToken())),
+                ApiErrorResponse.class);
+        ResponseEntity<ApiErrorResponse> missingAttempt = restTemplate.exchange(
+                "/api/v1/accounts/999999/default",
+                HttpMethod.POST,
+                new HttpEntity<>(bearerHeaders(userB.accessToken())),
+                ApiErrorResponse.class);
+
+        assertThat(foreignAttempt.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(missingAttempt.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(foreignAttempt.getBody()).isNotNull();
+        assertThat(missingAttempt.getBody()).isNotNull();
+        assertThat(foreignAttempt.getBody().code())
+                .isEqualTo(missingAttempt.getBody().code())
+                .isEqualTo("NOT_FOUND");
+        assertThat(foreignAttempt.getBody().message()).isEqualTo(missingAttempt.getBody().message());
+
+        assertThat(accountRepository.findByIdAndUserId(firstA.id(), userA.userId()).orElseThrow().isDefault())
+                .isTrue();
+        assertThat(accountRepository.findByIdAndUserId(secondA.id(), userA.userId()).orElseThrow().isDefault())
+                .isFalse();
+
+        assertThat(restTemplate.postForEntity(
+                        "/api/v1/accounts/" + secondA.id() + "/default",
+                        HttpEntity.EMPTY,
+                        ApiErrorResponse.class)
+                .getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
     @Disabled("Se habilita en HU-5.1 al agregar to_account_id en transactions")
     void archivesAccountThatOnlyHasIncomingTransfers() {
         // Preparada para HU-5.1: verificar que una cuenta destino de transferencia también se archiva al eliminar.

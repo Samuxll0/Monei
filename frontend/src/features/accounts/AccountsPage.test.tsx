@@ -915,4 +915,109 @@ describe('Cuentas y saldo total (HU-3.1 y HU-3.2)', () => {
     const summaryCard = screen.getByRole('region', { name: 'Saldo total' });
     expect(within(summaryCard).getByText(/100\.000(?!,\d)/)).toBeInTheDocument();
   });
+
+  it('permite marcar una cuenta activa como predeterminada, actualiza el badge y maneja errores', async () => {
+    const user = userEvent.setup();
+    let defaultCalls = 0;
+    let accountsStore: AccountWithBalance[] = [
+      {
+        id: 1,
+        name: 'Efectivo',
+        type: 'CASH',
+        currency: 'COP',
+        initialBalance: 50000,
+        balance: 50000,
+        archived: false,
+        isDefault: true,
+        hasTransactions: false,
+        createdAt: '2026-04-01T10:00:00Z',
+        updatedAt: '2026-04-01T10:00:00Z',
+      },
+      {
+        id: 2,
+        name: 'Nequi',
+        type: 'DIGITAL_WALLET',
+        currency: 'COP',
+        initialBalance: 120000,
+        balance: 120000,
+        archived: false,
+        isDefault: false,
+        hasTransactions: false,
+        createdAt: '2026-04-02T10:00:00Z',
+        updatedAt: '2026-04-02T10:00:00Z',
+      },
+    ];
+
+    mockAuthenticatedUserFetch(async (url, init) => {
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/accounts' && method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            accounts: accountsStore,
+            summary: {
+              totalBalance: 170000,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url === '/api/v1/accounts/2/default' && method === 'POST') {
+        defaultCalls += 1;
+        if (defaultCalls === 1) {
+          return new Response(
+            JSON.stringify({
+              code: 'INTERNAL_ERROR',
+              message: 'No se pudo actualizar la cuenta predeterminada.',
+              details: [],
+            }),
+            { status: 500, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        accountsStore = accountsStore.map((item) => ({
+          ...item,
+          isDefault: item.id === 2,
+        }));
+        return new Response(
+          JSON.stringify(accountsStore.find((item) => item.id === 2)),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    });
+
+    renderAccountsPage();
+
+    const listRegion = await screen.findByRole('region', { name: 'Listado de cuentas' });
+    expect(
+      within(listRegion).queryByRole('button', { name: 'Marcar Efectivo como predeterminada' }),
+    ).not.toBeInTheDocument();
+
+    const makeDefaultBtn = within(listRegion).getByRole('button', {
+      name: 'Marcar Nequi como predeterminada',
+    });
+    expect(makeDefaultBtn.className).toContain('min-h-11');
+
+    // Primer intento falla
+    await user.click(makeDefaultBtn);
+    expect(
+      await screen.findByText('No se pudo actualizar la cuenta predeterminada.'),
+    ).toBeInTheDocument();
+
+    // Segundo intento exitoso
+    await user.click(makeDefaultBtn);
+    expect(
+      await screen.findByText('Cuenta «Nequi» marcada como predeterminada.'),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        within(listRegion).queryByRole('button', { name: 'Marcar Nequi como predeterminada' }),
+      ).not.toBeInTheDocument();
+    });
+    expect(
+      within(listRegion).getByRole('button', { name: 'Marcar Efectivo como predeterminada' }),
+    ).toBeInTheDocument();
+  });
 });

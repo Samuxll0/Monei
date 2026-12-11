@@ -195,6 +195,35 @@ public class AccountService {
         return toWithBalanceResponse(userId, saved);
     }
 
+    @Transactional
+    public AccountWithBalanceResponse setDefaultAccount(Long userId, Long accountId) {
+        verifyActiveUser(userId);
+
+        Account target = accountRepository.findByIdAndUserId(accountId, userId)
+                .orElseThrow(() -> ApiException.notFound("Cuenta no encontrada."));
+
+        if (target.isArchived()) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "ACCOUNT_ARCHIVED",
+                    "No puedes marcar una cuenta archivada como predeterminada. Restáurala primero.");
+        }
+
+        if (!target.isDefault()) {
+            List<Account> userAccounts = accountRepository.findAllByUserId(userId);
+            for (Account account : userAccounts) {
+                if (!account.getId().equals(target.getId()) && account.isDefault()) {
+                    account.markDefault(false);
+                }
+            }
+            accountRepository.saveAll(userAccounts);
+            target.markDefault(true);
+            target = accountRepository.saveAndFlush(target);
+        }
+
+        return toWithBalanceResponse(userId, target);
+    }
+
     private void reassignDefaultToOldestActive(Long userId) {
         List<Account> remainingActive = accountRepository.findActiveByUserIdOrderByOldest(userId);
         if (!remainingActive.isEmpty()) {

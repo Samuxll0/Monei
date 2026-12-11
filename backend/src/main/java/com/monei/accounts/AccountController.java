@@ -70,4 +70,10 @@ public class AccountController {
         Long userId = currentUserProvider.requireUserId();
         return ResponseEntity.ok(accountService.unarchiveAccount(userId, id));
     }
+
+    @PostMapping("/{id}/default")
+    public ResponseEntity<AccountWithBalanceResponse> setDefaultAccount(@PathVariable Long id) {
+        Long userId = currentUserProvider.requireUserId();
+        return ResponseEntity.ok(accountService.setDefaultAccount(userId, id));
+    }
 }

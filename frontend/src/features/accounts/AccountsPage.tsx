@@ -15,6 +15,7 @@ import {
   deleteAccount,
   getAccountTypeLabel,
   listAccounts,
+  setDefaultAccount,
   unarchiveAccount,
   updateAccount,
   type AccountWithBalance,
@@ -38,6 +39,7 @@ export function AccountsPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [archivedError, setArchivedError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
 
   const accountsQuery = useQuery({
@@ -116,6 +118,7 @@ export function AccountsPage() {
     onSuccess: async (restored) => {
       await queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
       setArchivedError(null);
+      setActionError(null);
       setFeedbackBanner(`Cuenta «${restored.name}» restaurada correctamente.`);
     },
     onError: (error) => {
@@ -123,6 +126,24 @@ export function AccountsPage() {
         setArchivedError(error.message);
       } else {
         setArchivedError('No pudimos restaurar la cuenta. Revisa tu conexión e intenta de nuevo.');
+      }
+    },
+  });
+
+  const setDefaultMutation = useMutation({
+    mutationFn: setDefaultAccount,
+    onSuccess: async (updated) => {
+      await queryClient.invalidateQueries({ queryKey: ACCOUNTS_QUERY_KEY });
+      setActionError(null);
+      setFeedbackBanner(`Cuenta «${updated.name}» marcada como predeterminada.`);
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError) {
+        setActionError(error.message);
+      } else {
+        setActionError(
+          'No pudimos cambiar la cuenta predeterminada. Revisa tu conexión e intenta de nuevo.',
+        );
       }
     },
   });
@@ -183,8 +204,15 @@ export function AccountsPage() {
 
   const handleUnarchive = (account: AccountWithBalance) => {
     setArchivedError(null);
+    setActionError(null);
     setFeedbackBanner(null);
     unarchiveMutation.mutate(account.id);
+  };
+
+  const handleSetDefault = (account: AccountWithBalance) => {
+    setActionError(null);
+    setFeedbackBanner(null);
+    setDefaultMutation.mutate(account.id);
   };
 
   const accounts = accountsQuery.data?.accounts ?? [];
@@ -324,6 +352,15 @@ export function AccountsPage() {
               </div>
             ) : null}
 
+            {actionError ? (
+              <div
+                role="alert"
+                className="rounded-2xl border border-monei-expense/35 bg-monei-expense/15 px-4 py-3 text-sm text-monei-expense"
+              >
+                {actionError}
+              </div>
+            ) : null}
+
             {editingAccount ? (
               <AccountForm
                 key={`edit-${editingAccount.id}`}
@@ -446,6 +483,24 @@ export function AccountsPage() {
                             isLime ? 'border-[#0B0D0C]/12' : 'border-white/10'
                           }`}
                         >
+                          {!account.isDefault ? (
+                            <button
+                              type="button"
+                              aria-label={`Marcar ${account.name} como predeterminada`}
+                              disabled={setDefaultMutation.isPending}
+                              onClick={() => handleSetDefault(account)}
+                              className={`inline-flex min-h-11 items-center justify-center rounded-2xl px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-monei-lime disabled:opacity-60 ${
+                                isLime
+                                  ? 'bg-[#0B0D0C]/12 text-[#0B0D0C] hover:bg-[#0B0D0C]/20'
+                                  : 'border border-monei-lime/35 bg-monei-lime/15 text-monei-lime hover:bg-monei-lime/25'
+                              }`}
+                            >
+                              {setDefaultMutation.isPending &&
+                              setDefaultMutation.variables === account.id
+                                ? 'Marcando…'
+                                : 'Hacer predeterminada'}
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             aria-label={`Editar cuenta ${account.name}`}

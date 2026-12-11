@@ -38,3 +38,12 @@ categories:
   sueldo: Salario
   salario: Salario
   nomina: Salario
+
+accountTypeSynonyms:
+  efectivo: CASH
+  plata: CASH
+  tarjeta: CARD
+  credito: CARD
+  debito: CARD
+  banco: BANK
+  billetera: DIGITAL_WALLET

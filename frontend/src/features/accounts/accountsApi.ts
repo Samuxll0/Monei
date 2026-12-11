@@ -115,6 +115,12 @@ export async function unarchiveAccount(id: number): Promise<AccountWithBalance> 
   });
 }
 
+export async function setDefaultAccount(id: number): Promise<AccountWithBalance> {
+  return apiFetch<AccountWithBalance>(`/api/v1/accounts/${id}/default`, {
+    method: 'POST',
+  });
+}
+
 export function formatCurrency(amount: number | string, currency: CurrencyCode = 'COP'): string {
   return formatMoney(amount, currency);
 }
