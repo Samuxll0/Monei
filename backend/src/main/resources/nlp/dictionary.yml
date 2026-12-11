@@ -12,3 +12,29 @@ types:
     - me consignaron
     - me llego
     - vendi
+
+categories:
+  almuerzo: Comida
+  cena: Comida
+  desayuno: Comida
+  mercado: Comida
+  restaurante: Comida
+  cafe: Comida
+  taxi: Transporte
+  uber: Transporte
+  bus: Transporte
+  gasolina: Transporte
+  peaje: Transporte
+  arriendo: Vivienda
+  agua: Vivienda
+  luz: Vivienda
+  internet: Vivienda
+  droga: Salud
+  medico: Salud
+  cita: Salud
+  cine: Entretenimiento
+  netflix: Entretenimiento
+  salida: Entretenimiento
+  sueldo: Salario
+  salario: Salario
+  nomina: Salario
