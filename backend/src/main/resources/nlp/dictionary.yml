@@ -1,0 +1,14 @@
+types:
+  expense:
+    - gaste
+    - pague
+    - compre
+    - me cobraron
+    - inverti en
+  income:
+    - recibi
+    - me pagaron
+    - cobre
+    - me consignaron
+    - me llego
+    - vendi
