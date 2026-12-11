@@ -35,6 +35,9 @@ public class AmountExtractor {
             Pattern.compile("\\b\\d{4}[/-]\\d{1,2}[/-]\\d{1,2}\\b");
     private static final Pattern TIME_PATTERN =
             Pattern.compile("\\b\\d{1,2}:\\d{2}(?:\\s*(?:am|pm))?\\b");
+    private static final Pattern DAY_OF_MONTH_DATE_PATTERN = Pattern.compile(
+            "(?<![a-z0-9])el\\s+(?:[1-9]|[12]\\d|3[01])(?![a-z0-9.,/:-])"
+                    + "(?!\\s*(?:k|mil|millon|millones|palo|palos|peso|pesos|cop)(?![a-z0-9]))");
 
     private static final Pattern WORD_BEFORE_PATTERN = Pattern.compile("([a-z]+)\\s*$");
     private static final Pattern WORD_AFTER_PATTERN = Pattern.compile("^\\s*([a-z]+)\\b");
@@ -261,6 +264,7 @@ public class AmountExtractor {
         collectSpans(NUMERIC_DATE_YMD_PATTERN.matcher(text), spans);
         collectSpans(NUMERIC_DATE_DMY_PATTERN.matcher(text), spans);
         collectSpans(TIME_PATTERN.matcher(text), spans);
+        collectSpans(DAY_OF_MONTH_DATE_PATTERN.matcher(text), spans);
         return spans;
     }
 

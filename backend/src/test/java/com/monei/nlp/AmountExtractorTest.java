@@ -50,6 +50,8 @@ class AmountExtractorTest {
                 Arguments.of("compré 2 empanadas por 5000 cop", new BigDecimal("5000"), "5000"),
                 Arguments.of("el 3 de diciembre gasté 18.500 en almuerzo", new BigDecimal("18500"), "18.500"),
                 Arguments.of("15/04 taxi 12k", new BigDecimal("12000"), "12k"),
+                Arguments.of("el 3 gasté 20000", new BigDecimal("20000"), "20000"),
+                Arguments.of("03-12-2025 almuerzo 18k", new BigDecimal("18000"), "18k"),
                 Arguments.of("20000 almuerzo", new BigDecimal("20000"), "20000"),
                 Arguments.of("999999999999.99", new BigDecimal("999999999999.99"), "999999999999.99"));
     }
@@ -90,7 +92,8 @@ class AmountExtractorTest {
         "15,1234",
         "1e5",
         "20usd",
-        "veinte mil en almuerzo"
+        "veinte mil en almuerzo",
+        "el 3"
     })
     void devuelveVacioCuandoNoHayMontoValido(String rawInput) {
         String normalized = TextNormalizer.normalize(rawInput);
