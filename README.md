@@ -102,6 +102,12 @@ cd ..
 | `DISPOSABLE_DOMAINS_PATH` | No | — | Ruta opcional a archivo externo de dominios desechables |
 | `JWT_SECRET` | Sí (perfil `dev`, desde `HU-2.2`) | — | Clave de firma JWT HS256 (mínimo 32 bytes aleatorios en `.env`) |
 | `AUTH_COOKIE_SECURE` | No | `false` (`dev`) / `true` (`default`) | Flag `Secure` de la cookie `httpOnly` de refresh (`false` solo en `localhost` HTTP) |
+| `WHATSAPP_PROVIDER` | No | `fake` | Proveedor activo (`fake` en memoria para local/pruebas; `meta` para WhatsApp Cloud API) |
+| `WHATSAPP_API_VERSION` | No | `v23.0` | Versión de Graph API de Meta para mensajes |
+| `WHATSAPP_ACCESS_TOKEN` | Con `provider=meta` | — | Token de acceso de la app Meta (nunca subir al repositorio) |
+| `WHATSAPP_PHONE_NUMBER_ID` | Con `provider=meta` | — | Identificador del número de pruebas o producción en Meta |
+| `WHATSAPP_APP_SECRET` | Webhook (`HU-11.2`) | — | App Secret de Meta para verificar la firma `X-Hub-Signature-256` |
+| `WHATSAPP_VERIFY_TOKEN` | Webhook (`HU-11.2`) | — | Token aleatorio elegido para la verificación inicial del webhook en Meta |
 
 Si falta cualquiera de las variables requeridas (`MONEI_API_PORT`, `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`) al iniciar la API en perfil `dev`, la aplicación falla inmediatamente indicando qué variable falta.
 
@@ -156,6 +162,34 @@ Una vez iniciado, abre `http://localhost:5173`. El frontend consulta `/health` a
 - Al generar el build (`npm --prefix frontend run build`), `vite-plugin-pwa` genera `frontend/dist/manifest.webmanifest`, `frontend/dist/sw.js` e incluye los íconos `192x192` y `512x512` desde `frontend/public/icons/`.
 - En desarrollo (`devOptions.enabled: true`) el navegador también registra el service worker y reconoce la app como instalable en `http://localhost:5173`.
 - Las rutas `/api/*` y `/health` nunca se cachean en el service worker.
+
+## Configuración manual de WhatsApp Cloud API (Meta)
+
+Para probar envíos reales en desarrollo (con número de pruebas de Meta):
+
+1. Entra a [Meta for Developers](https://developers.facebook.com/) e inicia sesión con tu cuenta de desarrollador.
+2. Crea una app de tipo **Business** y agrega el producto **WhatsApp**.
+3. En **WhatsApp → API Setup**, copia el **Phone number ID** (`WHATSAPP_PHONE_NUMBER_ID`) y el token de acceso (`WHATSAPP_ACCESS_TOKEN`).
+   - *Nota:* el token temporal generado en *API Setup* caduca a las **24 horas**; para sesiones largas o producción usa un *System User Token* desde Meta Business Suite con permisos `whatsapp_business_messaging` y `whatsapp_business_management`.
+4. En modo desarrollo, Meta solo permite escribir a números autorizados: abre **To → Manage phone number list**, agrega tu teléfono con código de país (por ejemplo `+573001234567`) y confirma el código OTP que llega por WhatsApp.
+   - *Ventana de 24 horas:* Meta solo permite mensajes de texto libre dentro de las 24 horas posteriores al último mensaje recibido del usuario (fuera de esa ventana exige plantillas aprobadas, que se configuran en `HU-23.3`).
+5. En **App Settings → Basic**, copia el **App Secret** en `WHATSAPP_APP_SECRET` y define un valor aleatorio propio para `WHATSAPP_VERIFY_TOKEN` dentro de tu archivo `.env` local (nunca en código ni en variables `VITE_*`).
+6. Prueba el envío manual desde tu terminal con el número de pruebas hacia tu teléfono autorizado:
+
+```bash
+curl -X POST "https://graph.facebook.com/v23.0/<WHATSAPP_PHONE_NUMBER_ID>/messages" \
+  -H "Authorization: Bearer <WHATSAPP_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "messaging_product": "whatsapp",
+    "recipient_type": "individual",
+    "to": "+573001234567",
+    "type": "text",
+    "text": { "preview_url": false, "body": "Mensaje de prueba desde Monei" }
+  }'
+```
+
+Para que el backend use el cliente real de Meta en local, establece `WHATSAPP_PROVIDER=meta` junto con las credenciales en `.env` (por defecto usa `fake` en memoria para no requerir conexión ni secretos al desarrollar).
 
 ## Cómo ejecutar pruebas
 

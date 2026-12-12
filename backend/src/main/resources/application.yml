@@ -48,3 +48,14 @@ monei:
     refresh-token-days: 14
   auth:
     cookie-secure: ${AUTH_COOKIE_SECURE:true}
+  whatsapp:
+    provider: ${WHATSAPP_PROVIDER:fake}
+    base-url: https://graph.facebook.com
+    api-version: ${WHATSAPP_API_VERSION:v23.0}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    app-secret: ${WHATSAPP_APP_SECRET:}
+    verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000
+    retry-delays-ms: 500,1500
