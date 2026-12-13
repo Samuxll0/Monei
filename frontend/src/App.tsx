@@ -19,6 +19,7 @@ import { HomeSummaryPage } from './features/stats/HomeSummaryPage';
 import { NewTransactionPage } from './features/transactions/NewTransactionPage';
 import { TransactionDetailPage } from './features/transactions/TransactionDetailPage';
 import { TransactionsPage } from './features/transactions/TransactionsPage';
+import { WhatsAppLinkPage } from './features/whatsapp/WhatsAppLinkPage';
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ export function App() {
                 <Route path="/movimientos/:id/editar" element={<NewTransactionPage />} />
                 <Route path="/perfil" element={<ProfilePage />} />
                 <Route path="/configuracion" element={<SettingsPage />} />
+                <Route path="/configuracion/whatsapp" element={<WhatsAppLinkPage />} />
                 <Route path="/tutorial" element={<TutorialPage />} />
                 <Route path="/onboarding" element={<OnboardingWizardPage />} />
               </Route>

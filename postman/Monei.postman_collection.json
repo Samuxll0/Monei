@@ -2241,6 +2241,163 @@
             "description": "Recibe mensajes entrantes de WhatsApp Cloud API validando la firma HMAC-SHA256 (cabecera X-Hub-Signature-256 calculada en pre-request con whatsappAppSecret)."
           },
           "response": []
+        },
+        {
+          "name": "HU-11.3 - POST /api/v1/whatsapp/link-code",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Devuelve código de 6 dígitos y expiración de 600s', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.code).to.match(/^\\d{6}$/);",
+                  "  pm.expect(body.expiresInSeconds).to.eql(600);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/whatsapp/link-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "whatsapp",
+                "link-code"
+              ]
+            },
+            "description": "Genera un código único de 6 dígitos válido por 10 minutos para vincular un número de WhatsApp."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-11.3 - GET /api/v1/whatsapp/link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Devuelve estado de vinculación sin número completo', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('linked');",
+                  "  pm.expect(body).to.have.property('status');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/whatsapp/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "whatsapp",
+                "link"
+              ]
+            },
+            "description": "Consulta el estado actual de vinculación de WhatsApp del usuario autenticado."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-11.3 - DELETE /api/v1/whatsapp/link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 204', function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/whatsapp/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "whatsapp",
+                "link"
+              ]
+            },
+            "description": "Desvincula el número de WhatsApp actual sin eliminar transacciones registradas por WhatsApp."
+          },
+          "response": []
         }
       ]
     }

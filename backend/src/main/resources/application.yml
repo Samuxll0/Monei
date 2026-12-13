@@ -56,6 +56,7 @@ monei:
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     app-secret: ${WHATSAPP_APP_SECRET:}
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+    display-phone: ${WHATSAPP_DISPLAY_PHONE:}
     connect-timeout-ms: 5000
     read-timeout-ms: 10000
     retry-delays-ms: 500,1500

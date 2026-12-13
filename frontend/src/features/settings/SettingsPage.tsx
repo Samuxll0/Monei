@@ -596,6 +596,21 @@ export function SettingsPage() {
 
             <section className="monei-card p-5">
               <div className="space-y-1">
+                <h2 className="text-lg font-semibold text-monei-text">WhatsApp</h2>
+                <p className="text-sm text-monei-muted">
+                  Vincula tu número de WhatsApp para registrar gastos e ingresos con un mensaje.
+                </p>
+              </div>
+              <Link
+                to="/configuracion/whatsapp"
+                className="monei-btn-secondary mt-4 min-h-11 w-full px-4 py-3 text-base"
+              >
+                Vincular WhatsApp
+              </Link>
+            </section>
+
+            <section className="monei-card p-5">
+              <div className="space-y-1">
                 <h2 className="text-lg font-semibold text-monei-text">Ayuda y tutorial</h2>
                 <p className="text-sm text-monei-muted">
                   Repasa cuando quieras los tres pasos básicos para registrar movimientos y revisar

@@ -47,6 +47,7 @@ public abstract class AbstractTwoUserIntegrationTest extends AbstractIntegration
     }
 
     protected void cleanUsersAndAuthTables() {
+        jdbcTemplate.execute("DELETE FROM whatsapp_links");
         jdbcTemplate.execute("DELETE FROM whatsapp_messages");
         jdbcTemplate.execute("DELETE FROM transaction_tags");
         jdbcTemplate.execute("DELETE FROM transactions");

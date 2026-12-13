@@ -16,6 +16,7 @@ public class WhatsAppProperties {
     private String phoneNumberId = "";
     private String appSecret = "";
     private String verifyToken = "";
+    private String displayPhone = "";
     private int connectTimeoutMs = 5000;
     private int readTimeoutMs = 10000;
     private List<Long> retryDelaysMs = List.of(500L, 1500L);
@@ -98,5 +99,13 @@ public class WhatsAppProperties {
 
     public void setRetryDelaysMs(List<Long> retryDelaysMs) {
         this.retryDelaysMs = retryDelaysMs == null ? List.of() : List.copyOf(retryDelaysMs);
+    }
+
+    public String getDisplayPhone() {
+        return displayPhone;
+    }
+
+    public void setDisplayPhone(String displayPhone) {
+        this.displayPhone = displayPhone == null ? "" : displayPhone;
     }
 }
