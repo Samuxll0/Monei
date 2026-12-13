@@ -20,4 +20,6 @@ monei:
     cookie-secure: false
   whatsapp:
     provider: fake
+    app-secret: test-whatsapp-app-secret
+    verify-token: test-whatsapp-verify-token
     retry-delays-ms: 10,20

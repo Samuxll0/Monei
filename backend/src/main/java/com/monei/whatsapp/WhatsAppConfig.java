@@ -27,4 +27,10 @@ public class WhatsAppConfig {
     public FakeWhatsAppClient fakeWhatsAppClient() {
         return new FakeWhatsAppClient();
     }
+
+    @Bean
+    @ConditionalOnMissingBean(IncomingMessageProcessor.class)
+    public IncomingMessageProcessor loggingIncomingMessageProcessor() {
+        return new LoggingIncomingMessageProcessor();
+    }
 }

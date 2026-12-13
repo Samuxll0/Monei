@@ -13,6 +13,14 @@
     {
       "key": "accessToken",
       "value": ""
+    },
+    {
+      "key": "whatsappVerifyToken",
+      "value": ""
+    },
+    {
+      "key": "whatsappAppSecret",
+      "value": ""
     }
   ],
   "item": [
@@ -2102,6 +2110,135 @@
               ]
             },
             "description": "Marca como completada la configuración guiada inicial (requiere al menos una cuenta activa; responde 409 si no hay cuentas)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Epica 11 - Integración con WhatsApp",
+      "item": [
+        {
+          "name": "HU-11.2 - GET /api/v1/webhooks/whatsapp",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Devuelve el challenge exacto', function () {",
+                  "  pm.expect(pm.response.text()).to.eql('monei-challenge-123');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token={{whatsappVerifyToken}}&hub.challenge=monei-challenge-123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "whatsapp"
+              ],
+              "query": [
+                {
+                  "key": "hub.mode",
+                  "value": "subscribe"
+                },
+                {
+                  "key": "hub.verify_token",
+                  "value": "{{whatsappVerifyToken}}"
+                },
+                {
+                  "key": "hub.challenge",
+                  "value": "monei-challenge-123"
+                }
+              ]
+            },
+            "description": "Verificación inicial del webhook de WhatsApp Cloud API devolviendo hub.challenge cuando hub.verify_token coincide con WHATSAPP_VERIFY_TOKEN."
+          },
+          "response": []
+        },
+        {
+          "name": "HU-11.2 - POST /api/v1/webhooks/whatsapp",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const secret = pm.variables.get('whatsappAppSecret') || '';",
+                  "const rawBody = pm.request.body && pm.request.body.raw ? pm.request.body.raw : '';",
+                  "const signature = 'sha256=' + CryptoJS.HmacSHA256(rawBody, secret).toString(CryptoJS.enc.Hex);",
+                  "pm.variables.set('whatsappSignature', signature);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Hub-Signature-256",
+                "value": "{{whatsappSignature}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object\": \"whatsapp_business_account\",\n  \"entry\": [\n    {\n      \"id\": \"10001\",\n      \"changes\": [\n        {\n          \"field\": \"messages\",\n          \"value\": {\n            \"messaging_product\": \"whatsapp\",\n            \"messages\": [\n              {\n                \"from\": \"573001234567\",\n                \"id\": \"wamid.postman.ejemplo.1\",\n                \"timestamp\": \"1797184800\",\n                \"type\": \"text\",\n                \"text\": {\n                  \"body\": \"gasté 20000 en almuerzo\"\n                }\n              }\n            ]\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/webhooks/whatsapp",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "webhooks",
+                "whatsapp"
+              ]
+            },
+            "description": "Recibe mensajes entrantes de WhatsApp Cloud API validando la firma HMAC-SHA256 (cabecera X-Hub-Signature-256 calculada en pre-request con whatsappAppSecret)."
           },
           "response": []
         }

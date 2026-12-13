@@ -191,6 +191,20 @@ curl -X POST "https://graph.facebook.com/v23.0/<WHATSAPP_PHONE_NUMBER_ID>/messag
 
 Para que el backend use el cliente real de Meta en local, establece `WHATSAPP_PROVIDER=meta` junto con las credenciales en `.env` (por defecto usa `fake` en memoria para no requerir conexión ni secretos al desarrollar).
 
+### Exponer el webhook local con ngrok (HU-11.2)
+
+1. Define `WHATSAPP_APP_SECRET` (el *App Secret* de Meta) y `WHATSAPP_VERIFY_TOKEN` (un token aleatorio propio) en tu `.env` local.
+2. Con el backend corriendo en el puerto `8080`, expón el servidor local mediante `ngrok`:
+
+```bash
+ngrok http 8080
+```
+
+3. Copia la URL HTTPS pública generada por ngrok y registra en **Meta for Developers → WhatsApp → Configuration → Webhook**:
+   - **Callback URL:** `https://<tu-subdominio>.ngrok-free.app/api/v1/webhooks/whatsapp`
+   - **Verify token:** el mismo valor de `WHATSAPP_VERIFY_TOKEN` definido en tu `.env`.
+4. Pulsa **Verify and save** (el backend responderá HTTP `200` con `hub.challenge` en `GET /api/v1/webhooks/whatsapp`) y suscríbete al campo **`messages`**.
+
 ## Cómo ejecutar pruebas
 
 Las pruebas no dependen del orden ni de la base de datos de desarrollo, y no requieren secretos reales ni conexión a internet. Convención en backend: `*Test` para pruebas unitarias y `*IT` para pruebas de integración.
