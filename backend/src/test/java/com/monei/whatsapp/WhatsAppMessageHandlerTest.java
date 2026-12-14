@@ -18,6 +18,7 @@ import com.monei.categories.CategoryRepository;
 import com.monei.categories.CategoryType;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
+import com.monei.common.ratelimit.RateLimiter;
 import com.monei.nlp.MessageParser;
 import com.monei.settings.UserSettingsRepository;
 import com.monei.stats.StatsService;
@@ -38,7 +39,7 @@ class WhatsAppMessageHandlerTest {
     private static final Instant NOW = Instant.parse("2026-12-13T18:00:00Z");
 
     @Test
-    void retornaVacioYNoGuardaNadaSiNumeroNoEstaVinculado() {
+    void respondeInstruccionesHastaTresVecesPorHoraYNoGuardaNadaSiNumeroNoEstaVinculado() {
         WhatsAppLinkRepository linkRepository = mock(WhatsAppLinkRepository.class);
         UserRepository userRepository = mock(UserRepository.class);
         AccountRepository accountRepository = mock(AccountRepository.class);
@@ -61,16 +62,31 @@ class WhatsAppMessageHandlerTest {
                 new MessageParser(),
                 recorder,
                 new ReplyFormatter(),
+                new RateLimiter(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         when(linkRepository.findByPhoneE164AndStatus("+573001234567", WhatsAppLinkStatus.LINKED))
                 .thenReturn(Optional.empty());
 
-        Optional<String> reply = handler.handleIncomingMessage(
-                new IncomingMessage("wamid.unlinked.1", "573001234567", "gasté 20000 en almuerzo", NOW));
+        assertThat(handler.handleIncomingMessage(
+                new IncomingMessage("wamid.unlinked.1", "573001234567", "gasté 20000 en almuerzo", NOW)))
+                .contains(WhatsAppMessageHandler.REPLY_UNLINKED_INSTRUCTIONS);
+        assertThat(handler.handleIncomingMessage(
+                new IncomingMessage("wamid.unlinked.2", "573001234567", "saldo", NOW)))
+                .contains(WhatsAppMessageHandler.REPLY_UNLINKED_INSTRUCTIONS);
+        assertThat(handler.handleIncomingMessage(
+                new IncomingMessage("wamid.unlinked.3", "573001234567", "borrar último", NOW)))
+                .contains(WhatsAppMessageHandler.REPLY_UNLINKED_INSTRUCTIONS);
 
-        assertThat(reply).isEmpty();
+        assertThat(handler.handleIncomingMessage(
+                new IncomingMessage("wamid.unlinked.4", "573001234567", "resumen", NOW)))
+                .isEmpty();
+
+        verify(userRepository, never()).findById(anyLong());
+        verify(statsService, never()).getMonthlySummary(anyLong(), any());
+        verify(accountService, never()).listAccounts(anyLong(), org.mockito.ArgumentMatchers.anyBoolean());
         verify(recorder, never()).recordTransaction(anyLong(), anyString(), any());
+        verify(recorder, never()).undoLastWhatsAppTransaction(anyLong(), anyString(), any());
     }
 
     @Test
@@ -122,6 +138,7 @@ class WhatsAppMessageHandlerTest {
                 new MessageParser(),
                 recorder,
                 new ReplyFormatter(),
+                new RateLimiter(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         Optional<String> reply = handler.handleIncomingMessage(
@@ -183,6 +200,7 @@ class WhatsAppMessageHandlerTest {
                 new MessageParser(),
                 recorder,
                 new ReplyFormatter(),
+                new RateLimiter(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         Optional<String> reply = handler.handleIncomingMessage(

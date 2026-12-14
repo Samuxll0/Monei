@@ -7,6 +7,7 @@ import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.categories.CategoryRepository;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
+import com.monei.common.ratelimit.RateLimiter;
 import com.monei.nlp.AccountCandidate;
 import com.monei.nlp.CategoryCandidate;
 import com.monei.nlp.MessageParser;
@@ -39,6 +40,11 @@ import org.springframework.stereotype.Service;
 public class WhatsAppMessageHandler {
 
     private static final Logger log = LoggerFactory.getLogger(WhatsAppMessageHandler.class);
+    public static final String REPLY_UNLINKED_INSTRUCTIONS =
+            "Para usar Monei por WhatsApp, vincula tu número desde la app en Configuración → WhatsApp.";
+    private static final String UNLINKED_RATE_LIMIT_PREFIX = "whatsapp-unlinked:";
+    private static final int UNLINKED_MAX_REPLIES_PER_HOUR = 3;
+    private static final Duration UNLINKED_RATE_LIMIT_WINDOW = Duration.ofHours(1);
     private static final Duration UNDO_WINDOW = Duration.ofHours(24);
     private static final String REPLY_INACTIVE_USER =
             "Tu cuenta debe estar verificada y activa en Monei para registrar movimientos por WhatsApp.";
@@ -65,6 +71,7 @@ public class WhatsAppMessageHandler {
     private final MessageParser messageParser;
     private final WhatsAppTransactionRecorder transactionRecorder;
     private final ReplyFormatter replyFormatter;
+    private final RateLimiter rateLimiter;
     private final Clock clock;
 
     public WhatsAppMessageHandler(
@@ -80,6 +87,7 @@ public class WhatsAppMessageHandler {
             MessageParser messageParser,
             WhatsAppTransactionRecorder transactionRecorder,
             ReplyFormatter replyFormatter,
+            RateLimiter rateLimiter,
             Clock clock) {
         this.linkRepository = linkRepository;
         this.userRepository = userRepository;
@@ -93,6 +101,7 @@ public class WhatsAppMessageHandler {
         this.messageParser = messageParser;
         this.transactionRecorder = transactionRecorder;
         this.replyFormatter = replyFormatter;
+        this.rateLimiter = rateLimiter;
         this.clock = clock;
     }
 
@@ -112,7 +121,7 @@ public class WhatsAppMessageHandler {
         Optional<WhatsAppLink> activeLink = linkRepository.findByPhoneE164AndStatus(
                 normalizedPhone, WhatsAppLinkStatus.LINKED);
         if (activeLink.isEmpty()) {
-            return Optional.empty();
+            return handleUnlinkedPhone(normalizedPhone);
         }
 
         Long userId = activeLink.get().getUserId();
@@ -183,6 +192,22 @@ public class WhatsAppMessageHandler {
                     ex.getClass().getSimpleName());
             return Optional.of(REPLY_UNEXPECTED_ERROR);
         }
+    }
+
+    private Optional<String> handleUnlinkedPhone(String normalizedPhone) {
+        if (!rateLimiter.tryConsume(
+                UNLINKED_RATE_LIMIT_PREFIX + normalizedPhone,
+                UNLINKED_MAX_REPLIES_PER_HOUR,
+                UNLINKED_RATE_LIMIT_WINDOW)) {
+            log.warn(
+                    "Límite de respuestas a número no vinculado excedido phone={}",
+                    PhoneNumberNormalizer.mask(normalizedPhone));
+            return Optional.empty();
+        }
+        log.info(
+                "Instrucciones enviadas a número no vinculado phone={}",
+                PhoneNumberNormalizer.mask(normalizedPhone));
+        return Optional.of(REPLY_UNLINKED_INSTRUCTIONS);
     }
 
     private static String formatHelpReply(ParseResult.NotUnderstood notUnderstood) {
