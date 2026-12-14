@@ -22,6 +22,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -87,10 +88,12 @@ class WhatsAppMessageTransactionIT extends AbstractTwoUserIntegrationTest {
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             assertThat(fakeWhatsAppClient.getSentMessages()).hasSize(1);
             String reply = fakeWhatsAppClient.getLastMessage().orElseThrow().text();
-            assertThat(reply).contains("Movimiento registrado");
-            assertThat(reply).contains("20000");
-            assertThat(reply).contains("Comida");
-            assertThat(reply).contains("Efectivo");
+            String todayFormatted = LocalDate.now(DateDetector.APP_ZONE)
+                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            assertThat(reply).contains("✅ Gasto guardado: $20.000 · Comida · Efectivo · " + todayFormatted
+                    + ". Saldo de Efectivo: $80.000.");
+            assertThat(reply).contains("Usé la fecha de hoy.");
+            assertThat(reply).contains("Escribe \"borrar último\" si fue un error.");
         });
 
         PagedTransactionsResponse txs = getTransactions(userA.accessToken());
@@ -129,7 +132,10 @@ class WhatsAppMessageTransactionIT extends AbstractTwoUserIntegrationTest {
 
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             assertThat(fakeWhatsAppClient.getSentMessages()).hasSize(1);
-            assertThat(fakeWhatsAppClient.getLastMessage().orElseThrow().text()).contains("Ingreso");
+            String reply = fakeWhatsAppClient.getLastMessage().orElseThrow().text();
+            assertThat(reply).contains("✅ Ingreso guardado: $500.000 · Salario · Efectivo · ");
+            assertThat(reply).contains("Saldo de Efectivo: $550.000.");
+            assertThat(reply).contains("Escribe \"borrar último\" si fue un error.");
         });
 
         fakeWhatsAppClient.clear();
@@ -139,7 +145,11 @@ class WhatsAppMessageTransactionIT extends AbstractTwoUserIntegrationTest {
 
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             assertThat(fakeWhatsAppClient.getSentMessages()).hasSize(1);
-            assertThat(fakeWhatsAppClient.getLastMessage().orElseThrow().text()).contains("Otros");
+            String reply = fakeWhatsAppClient.getLastMessage().orElseThrow().text();
+            assertThat(reply).contains("✅ Gasto guardado: $12.000 · Otros · Efectivo · ");
+            assertThat(reply).contains("Saldo de Efectivo: $538.000.");
+            assertThat(reply).contains("No reconocí la categoría, usé Otros");
+            assertThat(reply).contains("Escribe \"borrar último\" si fue un error.");
         });
 
         PagedTransactionsResponse txs = getTransactions(userA.accessToken());
@@ -256,6 +266,67 @@ class WhatsAppMessageTransactionIT extends AbstractTwoUserIntegrationTest {
                 .isEqualByComparingTo("175000.00");
         assertThat(getAccounts(userB.accessToken()).accounts().getFirst().balance())
                 .isEqualByComparingTo("260000.00");
+    }
+
+    @Test
+    void respetaConfiguracionDeMonedaYFechaDelUsuarioEnConfirmacion() throws Exception {
+        TestUserSession user = createAuthenticatedUser("Sofia Config", "wa-tx-cfg@monei.app", "MoneiSegura123!");
+        updateSettings(user.accessToken(), Map.of("mainCurrency", "USD", "dateFormat", "YYYY-MM-DD"));
+        setupDefaultData(user, "Efectivo", "100.00");
+        linkUserPhone(user, "573007771122");
+
+        String messageId = "wamid.tx.cfg." + UUID.randomUUID();
+        assertThat(sendSignedIncomingText(messageId, "573007771122", "gasté 20 en almuerzo").statusCode())
+                .isEqualTo(200);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            assertThat(fakeWhatsAppClient.getSentMessages()).hasSize(1);
+            String reply = fakeWhatsAppClient.getLastMessage().orElseThrow().text();
+            String todayIso = LocalDate.now(DateDetector.APP_ZONE).format(DateTimeFormatter.ISO_LOCAL_DATE);
+            assertThat(reply).contains("✅ Gasto guardado: US$20.00 · Comida · Efectivo · " + todayIso
+                    + ". Saldo de Efectivo: US$80.00.");
+            assertThat(reply).contains("Usé tu cuenta predeterminada · Usé la fecha de hoy.");
+            assertThat(reply).contains("Escribe \"borrar último\" si fue un error.");
+        });
+    }
+
+    @Test
+    void falloAlEnviarConfirmacionNoDeshaceMovimientoYRegistraErrorEnLogs(CapturedOutput output)
+            throws Exception {
+        TestUserSession user = createAuthenticatedUser("Mario FailSend", "wa-tx-sendfail@monei.app", "MoneiSegura123!");
+        setupDefaultData(user, "Efectivo", "100000.00");
+        linkUserPhone(user, "573006669988");
+
+        fakeWhatsAppClient.failNextSend("Meta 503 temporal");
+
+        String messageId = "wamid.tx.sendfail." + UUID.randomUUID();
+        assertThat(sendSignedIncomingText(messageId, "573006669988", "gasté 25000 en almuerzo").statusCode())
+                .isEqualTo(200);
+
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            WhatsAppMessage msg = messageRepository.findByMessageId(messageId).orElseThrow();
+            assertThat(msg.getTransactionId()).isNotNull();
+            assertThat(output.getAll()).contains("Error al enviar confirmación de WhatsApp");
+        });
+
+        assertThat(fakeWhatsAppClient.getSentMessages()).isEmpty();
+        assertThat(getTransactions(user.accessToken()).content()).hasSize(1);
+        assertThat(getAccounts(user.accessToken()).accounts().getFirst().balance())
+                .isEqualByComparingTo("75000.00");
+        assertThat(output.getAll()).doesNotContain("+573006669988");
+        assertThat(output.getAll()).doesNotContain("573006669988");
+        assertThat(output.getAll()).doesNotContain("25000");
+    }
+
+    private void updateSettings(String token, Map<String, Object> body) {
+        HttpHeaders headers = bearerHeaders(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        ResponseEntity<Map> response = restTemplate.exchange(
+                "/api/v1/settings",
+                HttpMethod.PATCH,
+                new HttpEntity<>(body, headers),
+                Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     private void setupDefaultData(TestUserSession user, String accountName, String initialBalance) {

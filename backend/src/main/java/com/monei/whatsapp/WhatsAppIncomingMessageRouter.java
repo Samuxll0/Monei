@@ -50,9 +50,16 @@ public class WhatsAppIncomingMessageRouter implements IncomingMessageProcessor {
 
     private void sendSafeReply(String toE164, String replyText) {
         try {
-            whatsAppClient.sendText(toE164, replyText);
+            WhatsAppSendResult result = whatsAppClient.sendText(toE164, replyText);
+            if (result != null && !result.sent()) {
+                log.error(
+                        "Error al enviar confirmación de WhatsApp a phone={}: httpStatus={} providerErrorCode={}",
+                        PhoneNumberNormalizer.mask(toE164),
+                        result.httpStatus(),
+                        result.providerErrorCode());
+            }
         } catch (RuntimeException ex) {
-            log.warn(
+            log.error(
                     "Error al enviar respuesta de movimiento por WhatsApp a phone={}: {}",
                     PhoneNumberNormalizer.mask(toE164),
                     ex.getClass().getSimpleName());

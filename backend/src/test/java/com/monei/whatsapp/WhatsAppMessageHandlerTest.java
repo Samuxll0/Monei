@@ -18,6 +18,7 @@ import com.monei.categories.CategoryType;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
 import com.monei.nlp.MessageParser;
+import com.monei.settings.UserSettingsRepository;
 import com.monei.users.User;
 import com.monei.users.UserRepository;
 import java.math.BigDecimal;
@@ -40,6 +41,7 @@ class WhatsAppMessageHandlerTest {
         UserRepository userRepository = mock(UserRepository.class);
         AccountRepository accountRepository = mock(AccountRepository.class);
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
+        UserSettingsRepository userSettingsRepository = mock(UserSettingsRepository.class);
         WhatsAppTransactionRecorder recorder = mock(WhatsAppTransactionRecorder.class);
 
         WhatsAppMessageHandler handler = new WhatsAppMessageHandler(
@@ -47,8 +49,10 @@ class WhatsAppMessageHandlerTest {
                 userRepository,
                 accountRepository,
                 categoryRepository,
+                userSettingsRepository,
                 new MessageParser(),
                 recorder,
+                new ReplyFormatter(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         when(linkRepository.findByPhoneE164AndStatus("+573001234567", WhatsAppLinkStatus.LINKED))
@@ -67,6 +71,7 @@ class WhatsAppMessageHandlerTest {
         UserRepository userRepository = mock(UserRepository.class);
         AccountRepository accountRepository = mock(AccountRepository.class);
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
+        UserSettingsRepository userSettingsRepository = mock(UserSettingsRepository.class);
         WhatsAppTransactionRecorder recorder = mock(WhatsAppTransactionRecorder.class);
 
         WhatsAppLink link = new WhatsAppLink(10L, "hash", NOW.plusSeconds(600), NOW);
@@ -99,8 +104,10 @@ class WhatsAppMessageHandlerTest {
                 userRepository,
                 accountRepository,
                 categoryRepository,
+                userSettingsRepository,
                 new MessageParser(),
                 recorder,
+                new ReplyFormatter(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         Optional<String> reply = handler.handleIncomingMessage(
@@ -119,6 +126,7 @@ class WhatsAppMessageHandlerTest {
         UserRepository userRepository = mock(UserRepository.class);
         AccountRepository accountRepository = mock(AccountRepository.class);
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
+        UserSettingsRepository userSettingsRepository = mock(UserSettingsRepository.class);
         WhatsAppTransactionRecorder recorder = mock(WhatsAppTransactionRecorder.class);
 
         WhatsAppLink link = new WhatsAppLink(10L, "hash", NOW.plusSeconds(600), NOW);
@@ -151,8 +159,10 @@ class WhatsAppMessageHandlerTest {
                 userRepository,
                 accountRepository,
                 categoryRepository,
+                userSettingsRepository,
                 new MessageParser(),
                 recorder,
+                new ReplyFormatter(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 
         Optional<String> reply = handler.handleIncomingMessage(
