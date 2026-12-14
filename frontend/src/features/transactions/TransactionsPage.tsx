@@ -756,6 +756,11 @@ export function TransactionsPage() {
                                       >
                                         {typeBadge.label}
                                       </span>
+                                      {tx.source === 'WHATSAPP' ? (
+                                        <span className="inline-flex items-center rounded-full border border-monei-lime/35 bg-monei-lime/12 px-2 py-0.5 text-[11px] font-semibold text-monei-lime">
+                                          WhatsApp
+                                        </span>
+                                      ) : null}
                                     </div>
 
                                     <p className="text-xs text-monei-muted">

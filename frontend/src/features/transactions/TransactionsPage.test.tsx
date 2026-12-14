@@ -470,4 +470,64 @@ describe('Listado de movimientos (HU-6.1)', () => {
       expect(initialAttempts).toBe(3);
     });
   });
+
+  it('muestra la insignia WhatsApp únicamente en movimientos con source WHATSAPP', async () => {
+    const today = getTodayBogotaDate();
+    const items = [
+      makeTx({
+        id: 101,
+        type: 'EXPENSE',
+        categoryName: 'Alimentación',
+        amount: 20000,
+        occurredOn: today,
+        note: 'Almuerzo por WhatsApp',
+        source: 'WHATSAPP',
+      }),
+      makeTx({
+        id: 102,
+        type: 'EXPENSE',
+        categoryName: 'Transporte',
+        amount: 8000,
+        occurredOn: today,
+        note: 'Bus desde la app',
+        source: 'APP',
+      }),
+    ];
+
+    mockAuthenticatedFetch((url) => {
+      if (url === '/api/v1/transactions?page=0&size=20') {
+        const body: PagedTransactionsResponse = {
+          content: items,
+          page: 0,
+          size: 20,
+          totalElements: items.length,
+          hasNext: false,
+        };
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url === '/api/v1/accounts') {
+        return new Response(
+          JSON.stringify({
+            accounts: [],
+            summary: {
+              totalBalance: 0,
+              currency: 'COP',
+              hasMultipleCurrencies: false,
+              warning: null,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    renderTransactionsPage();
+
+    expect(await screen.findByText('Almuerzo por WhatsApp')).toBeInTheDocument();
+    expect(screen.getAllByText('WhatsApp')).toHaveLength(1);
+  });
 });

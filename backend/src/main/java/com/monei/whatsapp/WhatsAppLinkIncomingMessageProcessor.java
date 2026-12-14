@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
  * vinculación de cuenta con control de frecuencia por número E.164.
  */
 @Service
-public class WhatsAppLinkIncomingMessageProcessor implements IncomingMessageProcessor {
+public class WhatsAppLinkIncomingMessageProcessor {
 
     private static final Logger log = LoggerFactory.getLogger(WhatsAppLinkIncomingMessageProcessor.class);
     private static final Pattern SIX_DIGIT_CODE_PATTERN = Pattern.compile("^\\d{6}$");
@@ -42,17 +42,17 @@ public class WhatsAppLinkIncomingMessageProcessor implements IncomingMessageProc
         this.rateLimiter = rateLimiter;
     }
 
-    @Override
-    public void process(IncomingMessage message) {
-        if (message == null || message.text() == null) {
-            return;
-        }
+    public boolean isLinkingCodeMessage(IncomingMessage message) {
+        return message != null
+                && message.text() != null
+                && SIX_DIGIT_CODE_PATTERN.matcher(message.text().trim()).matches();
+    }
 
-        String candidateCode = message.text().trim();
-        if (!SIX_DIGIT_CODE_PATTERN.matcher(candidateCode).matches()) {
-            log.debug("Mensaje entrante de WhatsApp omitido por WhatsAppLinkIncomingMessageProcessor: no es código de 6 dígitos");
+    public void handleLinkingCode(IncomingMessage message) {
+        if (!isLinkingCodeMessage(message)) {
             return;
         }
+        String candidateCode = message.text().trim();
 
         String normalizedPhone;
         try {

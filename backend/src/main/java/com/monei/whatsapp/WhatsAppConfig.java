@@ -1,6 +1,7 @@
 package com.monei.whatsapp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.monei.nlp.MessageParser;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -32,5 +33,10 @@ public class WhatsAppConfig {
     @ConditionalOnMissingBean(IncomingMessageProcessor.class)
     public IncomingMessageProcessor loggingIncomingMessageProcessor() {
         return new LoggingIncomingMessageProcessor();
+    }
+
+    @Bean
+    public MessageParser messageParser() {
+        return new MessageParser();
     }
 }

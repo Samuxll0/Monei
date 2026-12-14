@@ -47,6 +47,11 @@ public class WhatsAppMessage {
         this.receivedAt = receivedAt;
     }
 
+    public void recordProcessingOutcome(Long userId, Long transactionId) {
+        this.userId = userId;
+        this.transactionId = transactionId;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();

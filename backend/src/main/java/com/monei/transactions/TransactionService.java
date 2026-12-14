@@ -76,7 +76,19 @@ public class TransactionService {
      */
     @Transactional
     public TransactionResponse createTransaction(Long userId, CreateTransactionRequest request) {
-        return persistTransaction(userId, null, request, false);
+        return createTransaction(userId, request, TransactionSource.APP);
+    }
+
+    /**
+     * Registra un movimiento asociando explícitamente el canal de origen ({@code APP}, {@code WHATSAPP}, etc.).
+     */
+    @Transactional
+    public TransactionResponse createTransaction(
+            Long userId,
+            CreateTransactionRequest request,
+            TransactionSource source) {
+        TransactionSource effectiveSource = source == null ? TransactionSource.APP : source;
+        return persistTransaction(userId, null, request, false, effectiveSource);
     }
 
     /**
@@ -86,7 +98,7 @@ public class TransactionService {
     public TransactionResponse updateTransaction(Long userId, Long transactionId, CreateTransactionRequest request) {
         Transaction existing = transactionRepository.findByIdAndUserId(transactionId, userId)
                 .orElseThrow(() -> ApiException.notFound("Movimiento no encontrado."));
-        return persistTransaction(userId, existing, request, true);
+        return persistTransaction(userId, existing, request, true, existing.getSource());
     }
 
     /**
@@ -132,7 +144,8 @@ public class TransactionService {
             Long userId,
             Transaction existing,
             CreateTransactionRequest request,
-            boolean replaceTags) {
+            boolean replaceTags,
+            TransactionSource source) {
         if (request == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Revisa los datos enviados.");
         }
@@ -144,7 +157,8 @@ public class TransactionService {
         String note = normalizeAndValidateNote(request.note());
 
         if (request.type() == TransactionType.TRANSFER) {
-            return persistTransfer(userId, existing, request, amount, account, allowedArchivedDestId, note, replaceTags);
+            return persistTransfer(
+                    userId, existing, request, amount, account, allowedArchivedDestId, note, replaceTags, source);
         }
 
         if (request.toAccountId() != null) {
@@ -169,7 +183,7 @@ public class TransactionService {
                     account.getCurrency(),
                     occurredOn,
                     note,
-                    TransactionSource.APP);
+                    source);
         } else {
             existing.update(
                     account.getId(),
@@ -223,7 +237,8 @@ public class TransactionService {
             Account originAccount,
             Long allowedArchivedDestId,
             String note,
-            boolean replaceTags) {
+            boolean replaceTags,
+            TransactionSource source) {
         if (request.categoryId() != null) {
             throw new ApiException(
                     HttpStatus.BAD_REQUEST,
@@ -265,7 +280,7 @@ public class TransactionService {
                     originAccount.getCurrency(),
                     occurredOn,
                     note,
-                    TransactionSource.APP);
+                    source);
         } else {
             existing.update(
                     originAccount.getId(),
