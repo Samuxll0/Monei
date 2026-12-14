@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.monei.accounts.Account;
 import com.monei.accounts.AccountRepository;
+import com.monei.accounts.AccountService;
 import com.monei.accounts.AccountType;
 import com.monei.categories.Category;
 import com.monei.categories.CategoryRepository;
@@ -19,6 +20,7 @@ import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
 import com.monei.nlp.MessageParser;
 import com.monei.settings.UserSettingsRepository;
+import com.monei.stats.StatsService;
 import com.monei.users.User;
 import com.monei.users.UserRepository;
 import java.math.BigDecimal;
@@ -42,6 +44,8 @@ class WhatsAppMessageHandlerTest {
         AccountRepository accountRepository = mock(AccountRepository.class);
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         UserSettingsRepository userSettingsRepository = mock(UserSettingsRepository.class);
+        StatsService statsService = mock(StatsService.class);
+        AccountService accountService = mock(AccountService.class);
         WhatsAppTransactionRecorder recorder = mock(WhatsAppTransactionRecorder.class);
 
         WhatsAppMessageHandler handler = new WhatsAppMessageHandler(
@@ -51,6 +55,9 @@ class WhatsAppMessageHandlerTest {
                 categoryRepository,
                 userSettingsRepository,
                 new WhatsAppUndoCommandDetector(),
+                new WhatsAppQueryCommandDetector(),
+                statsService,
+                accountService,
                 new MessageParser(),
                 recorder,
                 new ReplyFormatter(),
@@ -73,6 +80,8 @@ class WhatsAppMessageHandlerTest {
         AccountRepository accountRepository = mock(AccountRepository.class);
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         UserSettingsRepository userSettingsRepository = mock(UserSettingsRepository.class);
+        StatsService statsService = mock(StatsService.class);
+        AccountService accountService = mock(AccountService.class);
         WhatsAppTransactionRecorder recorder = mock(WhatsAppTransactionRecorder.class);
 
         WhatsAppLink link = new WhatsAppLink(10L, "hash", NOW.plusSeconds(600), NOW);
@@ -107,6 +116,9 @@ class WhatsAppMessageHandlerTest {
                 categoryRepository,
                 userSettingsRepository,
                 new WhatsAppUndoCommandDetector(),
+                new WhatsAppQueryCommandDetector(),
+                statsService,
+                accountService,
                 new MessageParser(),
                 recorder,
                 new ReplyFormatter(),
@@ -129,6 +141,8 @@ class WhatsAppMessageHandlerTest {
         AccountRepository accountRepository = mock(AccountRepository.class);
         CategoryRepository categoryRepository = mock(CategoryRepository.class);
         UserSettingsRepository userSettingsRepository = mock(UserSettingsRepository.class);
+        StatsService statsService = mock(StatsService.class);
+        AccountService accountService = mock(AccountService.class);
         WhatsAppTransactionRecorder recorder = mock(WhatsAppTransactionRecorder.class);
 
         WhatsAppLink link = new WhatsAppLink(10L, "hash", NOW.plusSeconds(600), NOW);
@@ -163,6 +177,9 @@ class WhatsAppMessageHandlerTest {
                 categoryRepository,
                 userSettingsRepository,
                 new WhatsAppUndoCommandDetector(),
+                new WhatsAppQueryCommandDetector(),
+                statsService,
+                accountService,
                 new MessageParser(),
                 recorder,
                 new ReplyFormatter(),

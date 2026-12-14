@@ -73,6 +73,11 @@ public class WhatsAppTransactionRecorder {
         return Optional.of(details);
     }
 
+    @Transactional
+    public void recordNonTransactionalMessage(Long userId, String messageId) {
+        recordMessageMetadata(messageId, userId, null);
+    }
+
     private void recordMessageMetadata(String messageId, Long userId, Long transactionId) {
         if (messageId == null || messageId.isBlank()) {
             return;

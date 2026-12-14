@@ -2,9 +2,14 @@ package com.monei.whatsapp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.monei.accounts.AccountType;
+import com.monei.accounts.dto.AccountSummaryResponse;
+import com.monei.accounts.dto.AccountWithBalanceResponse;
+import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.common.Currency;
 import com.monei.nlp.ParseAssumptionCode;
 import com.monei.nlp.ParseWarning;
+import com.monei.stats.dto.MonthlySummaryResponse;
 import com.monei.transactions.TransactionSource;
 import com.monei.transactions.TransactionType;
 import com.monei.transactions.dto.TransactionResponse;
@@ -181,5 +186,60 @@ class ReplyFormatterTest {
                 .isEqualTo("🗑️ Borré: Gasto US$20,000.00 · Comida · 12/03/2026.");
         assertThat(formatter.formatUndoConfirmation(expenseCop, Currency.EUR, "YYYY-MM-DD"))
                 .isEqualTo("🗑️ Borré: Gasto €20.000,00 · Comida · 2026-12-03.");
+    }
+
+    @Test
+    void formateaConsultasDeResumenMensualYSaldosConFormatoDelUsuario() {
+        MonthlySummaryResponse summary = MonthlySummaryResponse.of(
+                LocalDate.of(2026, 12, 1),
+                LocalDate.of(2026, 12, 31),
+                new BigDecimal("2000000.00"),
+                new BigDecimal("850000.00"),
+                Currency.COP);
+
+        assertThat(formatter.formatMonthlySummary(summary, Currency.COP))
+                .isEqualTo("📅 Diciembre: ingresos $2.000.000 · gastos $850.000 · balance $1.150.000.");
+
+        AccountWithBalanceResponse cash = new AccountWithBalanceResponse(
+                1L,
+                "Efectivo",
+                AccountType.CASH,
+                Currency.COP,
+                BigDecimal.ZERO,
+                new BigDecimal("100000.00"),
+                false,
+                true,
+                true,
+                Instant.parse("2026-12-01T10:00:00Z"),
+                Instant.parse("2026-12-01T10:00:00Z"));
+        AccountWithBalanceResponse nequi = new AccountWithBalanceResponse(
+                2L,
+                "Nequi",
+                AccountType.DIGITAL_WALLET,
+                Currency.COP,
+                BigDecimal.ZERO,
+                new BigDecimal("50000.00"),
+                false,
+                false,
+                false,
+                Instant.parse("2026-12-01T10:00:00Z"),
+                Instant.parse("2026-12-01T10:00:00Z"));
+
+        AccountsListResponse populated = new AccountsListResponse(
+                List.of(cash, nequi),
+                new AccountSummaryResponse(new BigDecimal("150000.00"), Currency.COP, false, null));
+
+        assertThat(formatter.formatAllBalances(populated, Currency.COP))
+                .isEqualTo("💰 Saldos:\n• Efectivo: $100.000\n• Nequi: $50.000\nTotal: $150.000.");
+        assertThat(formatter.formatSingleAccountBalance(nequi, Currency.COP))
+                .isEqualTo("💰 Saldo de Nequi: $50.000.");
+        assertThat(formatter.formatAccountNotFound("Daviplata", List.of(cash, nequi)))
+                .isEqualTo("No encontré una cuenta activa llamada «Daviplata». Tus cuentas activas son: Efectivo, Nequi.");
+
+        AccountsListResponse empty = new AccountsListResponse(
+                List.of(),
+                new AccountSummaryResponse(BigDecimal.ZERO, Currency.COP, false, null));
+        assertThat(formatter.formatAllBalances(empty, Currency.COP))
+                .contains("Aún no tienes cuentas activas");
     }
 }

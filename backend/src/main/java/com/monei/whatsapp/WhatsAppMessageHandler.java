@@ -1,6 +1,9 @@
 package com.monei.whatsapp;
 
 import com.monei.accounts.AccountRepository;
+import com.monei.accounts.AccountService;
+import com.monei.accounts.dto.AccountWithBalanceResponse;
+import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.categories.CategoryRepository;
 import com.monei.common.Currency;
 import com.monei.common.error.ApiException;
@@ -9,8 +12,11 @@ import com.monei.nlp.CategoryCandidate;
 import com.monei.nlp.MessageParser;
 import com.monei.nlp.ParseResult;
 import com.monei.nlp.ParserUserContext;
+import com.monei.nlp.TextNormalizer;
 import com.monei.settings.UserSettings;
 import com.monei.settings.UserSettingsRepository;
+import com.monei.stats.StatsService;
+import com.monei.stats.dto.MonthlySummaryResponse;
 import com.monei.transactions.TransactionType;
 import com.monei.transactions.dto.TransactionResponse;
 import com.monei.users.User;
@@ -44,6 +50,8 @@ public class WhatsAppMessageHandler {
             "No tienes movimientos recientes por WhatsApp para borrar.";
     private static final String REPLY_UNDO_UNEXPECTED_ERROR =
             "No pudimos borrar tu último movimiento en este momento. Intenta de nuevo en unos minutos.";
+    private static final String REPLY_QUERY_UNEXPECTED_ERROR =
+            "No pudimos consultar tu información en este momento. Intenta de nuevo en unos minutos.";
 
     private final WhatsAppLinkRepository linkRepository;
     private final UserRepository userRepository;
@@ -51,6 +59,9 @@ public class WhatsAppMessageHandler {
     private final CategoryRepository categoryRepository;
     private final UserSettingsRepository userSettingsRepository;
     private final WhatsAppUndoCommandDetector undoCommandDetector;
+    private final WhatsAppQueryCommandDetector queryCommandDetector;
+    private final StatsService statsService;
+    private final AccountService accountService;
     private final MessageParser messageParser;
     private final WhatsAppTransactionRecorder transactionRecorder;
     private final ReplyFormatter replyFormatter;
@@ -63,6 +74,9 @@ public class WhatsAppMessageHandler {
             CategoryRepository categoryRepository,
             UserSettingsRepository userSettingsRepository,
             WhatsAppUndoCommandDetector undoCommandDetector,
+            WhatsAppQueryCommandDetector queryCommandDetector,
+            StatsService statsService,
+            AccountService accountService,
             MessageParser messageParser,
             WhatsAppTransactionRecorder transactionRecorder,
             ReplyFormatter replyFormatter,
@@ -73,6 +87,9 @@ public class WhatsAppMessageHandler {
         this.categoryRepository = categoryRepository;
         this.userSettingsRepository = userSettingsRepository;
         this.undoCommandDetector = undoCommandDetector;
+        this.queryCommandDetector = queryCommandDetector;
+        this.statsService = statsService;
+        this.accountService = accountService;
         this.messageParser = messageParser;
         this.transactionRecorder = transactionRecorder;
         this.replyFormatter = replyFormatter;
@@ -106,6 +123,12 @@ public class WhatsAppMessageHandler {
 
         if (undoCommandDetector.isUndoCommand(message.text())) {
             return handleUndoCommand(userId, message.messageId());
+        }
+
+        Optional<WhatsAppQueryCommandDetector.QueryCommand> queryCommand =
+                queryCommandDetector.detect(message.text());
+        if (queryCommand.isPresent()) {
+            return handleQueryCommand(userId, message.messageId(), queryCommand.get());
         }
 
         List<AccountCandidate> accounts = accountRepository.findAllByUserIdOrdered(userId).stream()
@@ -221,5 +244,93 @@ public class WhatsAppMessageHandler {
                     ex.getClass().getSimpleName());
             return Optional.of(REPLY_UNDO_UNEXPECTED_ERROR);
         }
+    }
+
+    private Optional<String> handleQueryCommand(
+            Long userId,
+            String messageId,
+            WhatsAppQueryCommandDetector.QueryCommand queryCommand) {
+        try {
+            Optional<UserSettings> settings = userSettingsRepository.findByUserId(userId);
+            Currency displayCurrency = settings
+                    .map(UserSettings::getMainCurrency)
+                    .orElse(Currency.COP);
+
+            String reply = switch (queryCommand) {
+                case WhatsAppQueryCommandDetector.QueryCommand.MonthlySummary ignored -> {
+                    MonthlySummaryResponse summary = statsService.getMonthlySummary(userId, null);
+                    transactionRecorder.recordNonTransactionalMessage(userId, messageId);
+                    log.info(
+                            "Consulta mensual respondida por WhatsApp userId={} messageId={} type=MONTHLY_SUMMARY",
+                            userId,
+                            messageId);
+                    yield replyFormatter.formatMonthlySummary(summary, displayCurrency);
+                }
+                case WhatsAppQueryCommandDetector.QueryCommand.AllBalances ignored -> {
+                    AccountsListResponse accountsList = accountService.listAccounts(userId, false);
+                    transactionRecorder.recordNonTransactionalMessage(userId, messageId);
+                    log.info(
+                            "Consulta de saldos respondida por WhatsApp userId={} messageId={} type=ALL_BALANCES",
+                            userId,
+                            messageId);
+                    yield replyFormatter.formatAllBalances(accountsList, displayCurrency);
+                }
+                case WhatsAppQueryCommandDetector.QueryCommand.AccountBalance accountQuery -> {
+                    AccountsListResponse accountsList = accountService.listAccounts(userId, false);
+                    transactionRecorder.recordNonTransactionalMessage(userId, messageId);
+                    log.info(
+                            "Consulta de cuenta respondida por WhatsApp userId={} messageId={} type=ACCOUNT_BALANCE",
+                            userId,
+                            messageId);
+                    yield resolveAccountQueryReply(accountQuery.accountQuery(), accountsList, displayCurrency);
+                }
+            };
+            return Optional.of(reply);
+        } catch (ApiException ex) {
+            log.warn(
+                    "Error de negocio al consultar por WhatsApp userId={} messageId={} code={}",
+                    userId,
+                    messageId,
+                    ex.getCode());
+            return Optional.of(REPLY_QUERY_UNEXPECTED_ERROR);
+        } catch (RuntimeException ex) {
+            log.error(
+                    "Error inesperado al consultar por WhatsApp userId={} messageId={} error={}",
+                    userId,
+                    messageId,
+                    ex.getClass().getSimpleName());
+            return Optional.of(REPLY_QUERY_UNEXPECTED_ERROR);
+        }
+    }
+
+    private String resolveAccountQueryReply(
+            String rawAccountQuery,
+            AccountsListResponse accountsList,
+            Currency displayCurrency) {
+        List<AccountWithBalanceResponse> activeAccounts = accountsList.accounts();
+        if (activeAccounts == null || activeAccounts.isEmpty()) {
+            return replyFormatter.formatNoActiveAccountsMessage();
+        }
+        String normalizedQuery = TextNormalizer.normalize(rawAccountQuery);
+        List<AccountWithBalanceResponse> exactMatches = activeAccounts.stream()
+                .filter(acc -> TextNormalizer.normalize(acc.name()).equals(normalizedQuery))
+                .toList();
+        if (exactMatches.size() == 1) {
+            return replyFormatter.formatSingleAccountBalance(exactMatches.getFirst(), displayCurrency);
+        }
+        if (exactMatches.size() > 1) {
+            return replyFormatter.formatMatchingAccountBalances(exactMatches, displayCurrency);
+        }
+
+        List<AccountWithBalanceResponse> partialMatches = activeAccounts.stream()
+                .filter(acc -> TextNormalizer.normalize(acc.name()).contains(normalizedQuery))
+                .toList();
+        if (partialMatches.size() == 1) {
+            return replyFormatter.formatSingleAccountBalance(partialMatches.getFirst(), displayCurrency);
+        }
+        if (partialMatches.size() > 1) {
+            return replyFormatter.formatMatchingAccountBalances(partialMatches, displayCurrency);
+        }
+        return replyFormatter.formatAccountNotFound(rawAccountQuery, activeAccounts);
     }
 }

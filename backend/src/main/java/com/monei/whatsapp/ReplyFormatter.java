@@ -1,8 +1,11 @@
 package com.monei.whatsapp;
 
+import com.monei.accounts.dto.AccountWithBalanceResponse;
+import com.monei.accounts.dto.AccountsListResponse;
 import com.monei.common.Currency;
 import com.monei.nlp.ParseAssumptionCode;
 import com.monei.nlp.ParseWarning;
+import com.monei.stats.dto.MonthlySummaryResponse;
 import com.monei.transactions.TransactionType;
 import com.monei.transactions.dto.TransactionResponse;
 import java.math.BigDecimal;
@@ -10,6 +13,7 @@ import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -92,6 +96,106 @@ public class ReplyFormatter {
                 + " · "
                 + dateText
                 + ".";
+    }
+
+    public String formatMonthlySummary(MonthlySummaryResponse summary, Currency displayCurrency) {
+        Currency effectiveCurrency = resolveCurrency(displayCurrency, summary.currency());
+        String monthLabel = formatSpanishMonth(summary.periodStart().getMonth());
+        String incomeText = formatMoney(summary.income(), effectiveCurrency);
+        String expenseText = formatMoney(summary.expense(), effectiveCurrency);
+        String balanceText = formatMoney(summary.balance(), effectiveCurrency);
+        return "📅 "
+                + monthLabel
+                + ": ingresos "
+                + incomeText
+                + " · gastos "
+                + expenseText
+                + " · balance "
+                + balanceText
+                + ".";
+    }
+
+    public String formatAllBalances(AccountsListResponse accountsList, Currency displayCurrency) {
+        List<AccountWithBalanceResponse> accounts = accountsList.accounts();
+        if (accounts == null || accounts.isEmpty()) {
+            return formatNoActiveAccountsMessage();
+        }
+        Currency effectiveSummaryCurrency = resolveCurrency(
+                displayCurrency,
+                accountsList.summary() != null ? accountsList.summary().currency() : Currency.COP);
+        StringBuilder sb = new StringBuilder("💰 Saldos:");
+        for (AccountWithBalanceResponse account : accounts) {
+            Currency accountCurrency = resolveCurrency(displayCurrency, account.currency());
+            sb.append('\n')
+                    .append("• ")
+                    .append(account.name())
+                    .append(": ")
+                    .append(formatMoney(account.balance(), accountCurrency));
+        }
+        BigDecimal totalBalance = accountsList.summary() != null
+                ? accountsList.summary().totalBalance()
+                : BigDecimal.ZERO;
+        sb.append('\n')
+                .append("Total: ")
+                .append(formatMoney(totalBalance, effectiveSummaryCurrency))
+                .append('.');
+        return sb.toString();
+    }
+
+    public String formatSingleAccountBalance(AccountWithBalanceResponse account, Currency displayCurrency) {
+        Currency accountCurrency = resolveCurrency(displayCurrency, account.currency());
+        return "💰 Saldo de " + account.name() + ": " + formatMoney(account.balance(), accountCurrency) + ".";
+    }
+
+    public String formatMatchingAccountBalances(
+            List<AccountWithBalanceResponse> matches,
+            Currency displayCurrency) {
+        StringBuilder sb = new StringBuilder("💰 Saldos encontrados:");
+        for (AccountWithBalanceResponse account : matches) {
+            Currency accountCurrency = resolveCurrency(displayCurrency, account.currency());
+            sb.append('\n')
+                    .append("• ")
+                    .append(account.name())
+                    .append(": ")
+                    .append(formatMoney(account.balance(), accountCurrency));
+        }
+        sb.append('.');
+        return sb.toString();
+    }
+
+    public String formatAccountNotFound(String accountQuery, List<AccountWithBalanceResponse> activeAccounts) {
+        if (activeAccounts == null || activeAccounts.isEmpty()) {
+            return formatNoActiveAccountsMessage();
+        }
+        String accountNames = String.join(
+                ", ",
+                activeAccounts.stream().map(AccountWithBalanceResponse::name).toList());
+        return "No encontré una cuenta activa llamada «"
+                + accountQuery
+                + "». Tus cuentas activas son: "
+                + accountNames
+                + ".";
+    }
+
+    public String formatNoActiveAccountsMessage() {
+        return "Aún no tienes cuentas activas. Crea tu primera cuenta en la app de Monei para consultar tu saldo.";
+    }
+
+    private static String formatSpanishMonth(Month month) {
+        return switch (month) {
+            case JANUARY -> "Enero";
+            case FEBRUARY -> "Febrero";
+            case MARCH -> "Marzo";
+            case APRIL -> "Abril";
+            case MAY -> "Mayo";
+            case JUNE -> "Junio";
+            case JULY -> "Julio";
+            case AUGUST -> "Agosto";
+            case SEPTEMBER -> "Septiembre";
+            case OCTOBER -> "Octubre";
+            case NOVEMBER -> "Noviembre";
+            case DECEMBER -> "Diciembre";
+        };
     }
 
     String formatMoney(BigDecimal rawAmount, Currency currency) {
