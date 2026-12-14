@@ -1,5 +1,6 @@
 package com.monei.transactions;
 
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +18,11 @@ public interface TransactionRepository
                 TransactionRepositoryCustom {
 
     Optional<Transaction> findByIdAndUserId(Long id, Long userId);
+
+    Optional<Transaction> findFirstByUserIdAndSourceAndCreatedAtGreaterThanEqualOrderByCreatedAtDescIdDesc(
+            Long userId,
+            TransactionSource source,
+            Instant cutoff);
 
     @EntityGraph(attributePaths = {"account", "toAccount", "category"})
     Page<Transaction> findAllByUserId(Long userId, Pageable pageable);

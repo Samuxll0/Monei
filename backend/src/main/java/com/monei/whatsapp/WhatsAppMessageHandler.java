@@ -17,6 +17,8 @@ import com.monei.users.User;
 import com.monei.users.UserRepository;
 import com.monei.users.UserStatus;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -31,18 +33,24 @@ import org.springframework.stereotype.Service;
 public class WhatsAppMessageHandler {
 
     private static final Logger log = LoggerFactory.getLogger(WhatsAppMessageHandler.class);
+    private static final Duration UNDO_WINDOW = Duration.ofHours(24);
     private static final String REPLY_INACTIVE_USER =
             "Tu cuenta debe estar verificada y activa en Monei para registrar movimientos por WhatsApp.";
     private static final String REPLY_TRANSFER_NOT_SUPPORTED =
             "Por ahora no es posible registrar transferencias por WhatsApp. Regístrala desde la app de Monei.";
     private static final String REPLY_UNEXPECTED_ERROR =
             "No pudimos registrar tu movimiento en este momento. Intenta de nuevo en unos minutos.";
+    private static final String REPLY_NO_RECENT_WHATSAPP_TRANSACTIONS =
+            "No tienes movimientos recientes por WhatsApp para borrar.";
+    private static final String REPLY_UNDO_UNEXPECTED_ERROR =
+            "No pudimos borrar tu último movimiento en este momento. Intenta de nuevo en unos minutos.";
 
     private final WhatsAppLinkRepository linkRepository;
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
     private final CategoryRepository categoryRepository;
     private final UserSettingsRepository userSettingsRepository;
+    private final WhatsAppUndoCommandDetector undoCommandDetector;
     private final MessageParser messageParser;
     private final WhatsAppTransactionRecorder transactionRecorder;
     private final ReplyFormatter replyFormatter;
@@ -54,6 +62,7 @@ public class WhatsAppMessageHandler {
             AccountRepository accountRepository,
             CategoryRepository categoryRepository,
             UserSettingsRepository userSettingsRepository,
+            WhatsAppUndoCommandDetector undoCommandDetector,
             MessageParser messageParser,
             WhatsAppTransactionRecorder transactionRecorder,
             ReplyFormatter replyFormatter,
@@ -63,6 +72,7 @@ public class WhatsAppMessageHandler {
         this.accountRepository = accountRepository;
         this.categoryRepository = categoryRepository;
         this.userSettingsRepository = userSettingsRepository;
+        this.undoCommandDetector = undoCommandDetector;
         this.messageParser = messageParser;
         this.transactionRecorder = transactionRecorder;
         this.replyFormatter = replyFormatter;
@@ -92,6 +102,10 @@ public class WhatsAppMessageHandler {
         User user = userRepository.findById(userId).orElse(null);
         if (user == null || user.getStatus() != UserStatus.ACTIVE) {
             return Optional.of(REPLY_INACTIVE_USER);
+        }
+
+        if (undoCommandDetector.isUndoCommand(message.text())) {
+            return handleUndoCommand(userId, message.messageId());
         }
 
         List<AccountCandidate> accounts = accountRepository.findAllByUserIdOrdered(userId).stream()
@@ -161,5 +175,51 @@ public class WhatsAppMessageHandler {
             return "No fue posible registrar el movimiento por una regla de tu cuenta o categoría. Verifica e intenta de nuevo.";
         }
         return "No fue posible registrar el movimiento: " + message;
+    }
+
+    private Optional<String> handleUndoCommand(Long userId, String messageId) {
+        try {
+            Instant cutoff = clock.instant().minus(UNDO_WINDOW);
+            Optional<TransactionResponse> deleted = transactionRecorder
+                    .undoLastWhatsAppTransaction(userId, messageId, cutoff);
+            if (deleted.isEmpty()) {
+                log.info(
+                        "Sin movimientos recientes por WhatsApp para deshacer userId={} messageId={}",
+                        userId,
+                        messageId);
+                return Optional.of(REPLY_NO_RECENT_WHATSAPP_TRANSACTIONS);
+            }
+
+            TransactionResponse deletedTx = deleted.get();
+            Optional<UserSettings> settings = userSettingsRepository.findByUserId(userId);
+            Currency displayCurrency = settings
+                    .map(UserSettings::getMainCurrency)
+                    .orElse(deletedTx.currency());
+            String dateFormat = settings
+                    .map(UserSettings::getDateFormat)
+                    .orElse(UserSettings.DEFAULT_DATE_FORMAT);
+
+            log.info(
+                    "Movimiento de WhatsApp deshecho userId={} messageId={} transactionId={}",
+                    userId,
+                    messageId,
+                    deletedTx.id());
+            return Optional.of(replyFormatter.formatUndoConfirmation(
+                    deletedTx, displayCurrency, dateFormat));
+        } catch (ApiException ex) {
+            log.warn(
+                    "Error de negocio al deshacer movimiento de WhatsApp userId={} messageId={} code={}",
+                    userId,
+                    messageId,
+                    ex.getCode());
+            return Optional.of(REPLY_UNDO_UNEXPECTED_ERROR);
+        } catch (RuntimeException ex) {
+            log.error(
+                    "Error inesperado al deshacer movimiento de WhatsApp userId={} messageId={} error={}",
+                    userId,
+                    messageId,
+                    ex.getClass().getSimpleName());
+            return Optional.of(REPLY_UNDO_UNEXPECTED_ERROR);
+        }
     }
 }

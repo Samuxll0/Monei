@@ -71,6 +71,29 @@ public class ReplyFormatter {
         return reply.toString();
     }
 
+    public String formatUndoConfirmation(
+            TransactionResponse deletedTransaction,
+            Currency displayCurrency,
+            String dateFormat) {
+        Currency effectiveCurrency = resolveCurrency(displayCurrency, deletedTransaction.currency());
+        String typeLabel = deletedTransaction.type() == TransactionType.INCOME ? "Ingreso" : "Gasto";
+        String amountText = formatMoney(deletedTransaction.amount(), effectiveCurrency);
+        String categoryLabel = deletedTransaction.categoryName() != null
+                ? deletedTransaction.categoryName()
+                : "Otros";
+        String dateText = formatDate(deletedTransaction.occurredOn(), dateFormat);
+
+        return "🗑️ Borré: "
+                + typeLabel
+                + " "
+                + amountText
+                + " · "
+                + categoryLabel
+                + " · "
+                + dateText
+                + ".";
+    }
+
     String formatMoney(BigDecimal rawAmount, Currency currency) {
         BigDecimal value = rawAmount == null ? BigDecimal.ZERO : rawAmount;
         boolean negative = value.signum() < 0;

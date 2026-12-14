@@ -151,4 +151,35 @@ class ReplyFormatterTest {
         assertThat(eurReply.split("\n")[0])
                 .isEqualTo("✅ Gasto guardado: €20,00 · Comida · Tarjeta · 2026-12-05. Saldo de Tarjeta: €1.250,50.");
     }
+
+    @Test
+    void formateaConfirmacionDeBorradoEnCopUsdYEurConFormatoDeFechaDelUsuario() {
+        TransactionResponse expenseCop = new TransactionResponse(
+                5L,
+                TransactionType.EXPENSE,
+                10L,
+                "Efectivo",
+                new BigDecimal("100000.00"),
+                null,
+                null,
+                null,
+                22L,
+                "Comida",
+                "#F97316",
+                "utensils",
+                new BigDecimal("20000.00"),
+                Currency.COP,
+                LocalDate.of(2026, 12, 3),
+                "almuerzo",
+                TransactionSource.WHATSAPP,
+                List.of(),
+                Instant.parse("2026-12-03T15:00:00Z"));
+
+        assertThat(formatter.formatUndoConfirmation(expenseCop, Currency.COP, "DD/MM/YYYY"))
+                .isEqualTo("🗑️ Borré: Gasto $20.000 · Comida · 03/12/2026.");
+        assertThat(formatter.formatUndoConfirmation(expenseCop, Currency.USD, "MM/DD/YYYY"))
+                .isEqualTo("🗑️ Borré: Gasto US$20,000.00 · Comida · 12/03/2026.");
+        assertThat(formatter.formatUndoConfirmation(expenseCop, Currency.EUR, "YYYY-MM-DD"))
+                .isEqualTo("🗑️ Borré: Gasto €20.000,00 · Comida · 2026-12-03.");
+    }
 }
